@@ -243,19 +243,19 @@ window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
 // MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
 // the tuning panel (T), and a line of numbers in the console every 10 s
-const intro = hands && q.has('cam') && !capture ? createIntro({ hands }) : null;
+const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet }) : null;
 window.__intro = intro;
 const tune = hands && q.has('cam') ? createTune({ hands, steer, shoulders, onDone: () => { intro?.first(); const h = document.getElementById('hint'); if (h) { h.classList.remove('faded'); setTimeout(() => h.classList.add('faded'), 14000); } } }) : null;
 // (MAGICIAN: with the webcam, the line of controls along the bottom and the pause screen speak of hands, with small
 //  drawings, not of keys and a mouse)
 if (q.has('cam') && !capture) {
   const I = (d) => '<svg viewBox="-12 -12 24 24" style="width:2.2vh;height:2.2vh;vertical-align:-0.5vh;margin-right:0.6vh" fill="none" stroke="#f0d89c" stroke-width="1.6" stroke-linecap="round">' + d + '</svg>';
-  const palm = I('<path d="M-6 4 Q-6 10 0 10 Q6 10 6 4 Z M-5 4 V-6 M-2 4 V-9 M1 4 V-9 M4 4 V-6"/><path d="M-11 -10 Q0 -14 11 -10"/>');
+  const palm = I('<path d="M-7 -4 Q-7 9 0 9 Q7 9 7 -4 Z"/><path d="M-7 -4 Q-6 -9 -2 -8 Q0 -11 3 -8 Q7 -8 7 -4"/><path d="M-12 -12 H12 M8 -15 L12 -12 L8 -9"/>');
   const arms = I('<circle cx="0" cy="-8" r="3"/><path d="M-6 -3 H6 M-6 -3 L-9 6 M6 -3 L9 4 M-3 -3 L-3 10 M3 -3 L3 10"/>');
   const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
-  window.__camHint = palm + 'turn' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  window.__camHint = palm + 'fist drag: look' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
   const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
