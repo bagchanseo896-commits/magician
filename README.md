@@ -53,4 +53,12 @@ node --test tests/unit
 
 All images are rendered by the game itself (`tools/key-art.mjs`, `tools/title-look.mjs`): `art/key-art.jpg`
 (1920x1080), `art/og.jpg` (1200x630, also `public/og.jpg`), `public/icon-512.png`, `public/favicon-64.png` and
-`favicon-32.png`, `public/ui/art.jpg` (behind the title), `art/title.png` and `art/play.png` (screenshots).
+`favicon-32.png`, `public/ui/art.jpg` (behind the title), `art/title.png`, `art/play.png`, `art/calibrate.png` and `art/tune.png` (screenshots, with the browser's fake camera).
+
+## Fitting it to you (webcam)
+
+When play begins with the webcam, a short calibration runs (about six seconds): sit still, swing your shoulders as in
+walking, then turn your head and back. It sets how far a swing must go to be a step and how far the view turns for
+your head. B runs it again. T opens the tuning panel: live meters of what the camera sees, and sliders for the
+shoulder step, head turn, still zone, pinch and the sprout's "hold still"; they are kept in this browser. Every 10 s
+the console (F12) logs how often your hands and body were seen, steps and pinches.

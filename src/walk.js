@@ -37,6 +37,8 @@ export function createShoulderWalk(T = WALK) {
     get speed() { return speed; },
     /** steps taken (for the sound of feet and the bob of the view) */
     get steps() { return steps; },
+    /** where the shoulders rest (the tuning panel's meter) */
+    get base() { return base ?? 0; },
     get walking() { return t - lastStep < T.stop && lastStep - prevStep < T.within; },
     /** One frame: the pose (or null). Gives back how far forward to go (0..1) and whether a step fell this frame. */
     step(dt, pose) {

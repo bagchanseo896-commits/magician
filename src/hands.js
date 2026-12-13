@@ -46,6 +46,8 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
   const api = {
     /** what the hands are doing, for the HUD: idle, aim, draw, cut */
     get stage() { return stage; },
+    /** the right thumb and index pinched now (the tuning panel counts pinches) */
+    get pinched() { return Boolean(right.pinched); },
     /** s since the stage began */
     get since() { return stageT; },
     get source() { return src?.name ?? 'none'; },

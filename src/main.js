@@ -46,6 +46,7 @@ import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
 import { createSteer } from './steer.js';
 import { createShoulderWalk } from './walk.js';
+import { createTune } from './tune.js';
 import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
@@ -211,7 +212,12 @@ window.__steer = steer;
 const shoulders = createShoulderWalk();
 let strideAim = 0, strideNow = 0;
 window.__shoulders = shoulders;
-addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });   // K: the head's rest learnt again
+addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
+// MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
+// the tuning panel (T), and a line of numbers in the console every 10 s
+const tune = hands && q.has('cam') ? createTune({ hands, steer, shoulders }) : null;
+window.__tune = tune;
+addEventListener('keydown', (e) => { if (!tune) return; if (e.code === 'KeyT') tune.toggle(); if (e.code === 'KeyB') tune.calibrate(); });   // K: the head's rest learnt again
 const ring = (r, a) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 48), new THREE.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, opacity: a, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })   /* (seen through the grass) */); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 50; scene.add(m); return m; };
 const aimRing = ring(0.45, 0.5), goRing = ring(0.7, 0.75);
 const ndc = new THREE.Vector3();
@@ -323,6 +329,8 @@ function tick(dt) {
   if (hands) {
     const so = steer.step(dt, { head: hands.frame.head ?? null, left: null, ground: groundAt, feet: walker.feet, yaw: walker.yaw });
     const wo = shoulders.step(dt, hands.frame.pose ?? null);
+    tune?.update(dt);
+    if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;
     if (byShoulders) inp.move.y = wo.forward;
     // (as real walking: a step of the shoulders is a step of the feet, a dip of the eye with a sway to that side and
@@ -589,6 +597,7 @@ if (!capture) {
     if (titled) { fromTitle(); duel.again(rulesKey); duel.forget(); }
     input.hush = true;
     begun = true; byPad = pad;
+    if (window.__tune && !testing) setTimeout(() => window.__tune.calibrate(), 900);
     title.classList.add('gone'); setTimeout(() => { if (begun) title.hidden = true; }, 1400);
     if (!pad && !testing) dom.requestPointerLock?.()?.catch?.(() => {});
     setTimeout(() => hint.classList.add('faded'), 12000);
