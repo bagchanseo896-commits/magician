@@ -479,6 +479,38 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       im.addUpdateRange?.(ids.length * 16, halves.length * 16); im.needsUpdate = true; halvesNew = false;
     }
   }
+  // ---- MAGICIAN: what is broken off goes ----
+  // A piece knocked away (more than 0.6 m from where it stood) that has lain about for CULL.after seconds is put away under
+  // the ground and held fast there, so the physics and the frame rate do not carry the wreck of every cut for ever. No
+  // more than CULL.most loose pieces at once: past that the oldest go first. (The spell of time and R bring all back
+  // from where they were kept, as before.)
+  const CULL = { after: 7, most: 150 };
+  const looseAt = new Float32Array(ids.length).fill(-1), sunk = new Uint8Array(ids.length);
+  let cullT = 0, cullClock = 0;
+  function cull(dt) {
+    cullClock += dt; if ((cullT += dt) < 0.5) return; cullT = 0;
+    const live = [];
+    for (let k = 0; k < ids.length; k++) {
+      const body = s.bodies[ids[k]], pc = s.pieces[ids[k]];
+      if (!body || cap[k] || partOfK[k] || pc.role === 'ground' || pc.fixed) { looseAt[k] = -1; sunk[k] = 0; continue; }
+      if (sunk[k]) { if (pos[k * 3 + 2] > -50) sunk[k] = 0; else continue; }   // (brought back by time or R)
+      // (knocked away: more than 0.6 m from where it was raised, welded to others or not; a stone lying where it was put stays)
+      const p0 = k * 3, away = Math.hypot(pos[p0] - pos0[p0], pos[p0 + 1] - pos0[p0 + 1], pos[p0 + 2] - pos0[p0 + 2]) > 0.6;
+      if (!away) { looseAt[k] = -1; continue; }
+      if (looseAt[k] < 0) looseAt[k] = cullClock;
+      live.push(k);
+    }
+    live.sort((a, b) => looseAt[a] - looseAt[b]);
+    let over = live.length - CULL.most;
+    for (const k of live) {
+      if (!(over-- > 0) && cullClock - looseAt[k] < CULL.after) continue;
+      const body = s.bodies[ids[k]], p = k * 3;
+      for (const i of s.weldsOf[ids[k]] ?? []) if (s.joints[i]) s.cut(i);   // (let go of what it is still welded to first)
+      body.setFixed(false); body.set({ position: [pos[p], pos[p + 1], -80], velocity: [0, 0, 0], angularVelocity: [0, 0, 0] }); body.setFixed(true);
+      sunk[k] = 1; looseAt[k] = -1;
+    }
+    window.__debris = { loose: Math.min(live.length, CULL.most), sunk: sunk.reduce((n, v) => n + v, 0) };
+  }
   draw();
   // (as they stand now, newly raised: kept, so that all of it can be put back)
   const pos0 = pos.slice(), rot0 = rot.slice();
@@ -597,7 +629,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
       if (renewing && dt > 0 && s.renew()) renewing = false;
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
       if (dt > 0 && mendIn > 0 && (mendIn -= dt) <= 0 && s.rearm(350) > 0) mendIn = 1e-6;
-      draw(); grow(dt);
+      draw(); grow(dt); if (dt > 0) cull(dt);
       if (dt > 0) { if (stir > 1.5e-3 || cap.some(Boolean)) wake(); else if ((quiet += dt) > 2.5 && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
     },
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
