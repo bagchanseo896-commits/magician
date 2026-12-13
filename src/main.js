@@ -44,7 +44,7 @@ import { createBook } from './book.js';
 import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
-import { createSteer } from './steer.js';
+import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
 import { createTune } from './tune.js';
 import { createPlay } from './play.js';
@@ -358,7 +358,8 @@ function tick(dt) {
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;
-    if (byShoulders) inp.move.y = wo.forward;
+    // (brisk: forward over 1 is running, over 1.25 the run itself)
+    if (byShoulders) { inp.move.y = Math.min(1, wo.forward); if (wo.forward > 1.25) inp.sprint = true; }
     // (as real walking: a step of the shoulders is a step of the feet, a dip of the eye with a sway to that side and
     //  a footfall heard, when they make it, not when the ground covered says so)
     if (byShoulders) {
@@ -366,7 +367,9 @@ function tick(dt) {
       strideNow += (strideAim - strideNow) * Math.min(1, dt * 9);
       walker.strideTo = strideNow;
     } else { walker.strideTo = null; strideNow = strideAim = walker.stride; }
-    if (!cleave?.locked && !window.__found?.teaching) { inp.look.x += so.look.x; inp.look.y += so.look.y; }
+    // (MAGICIAN: the left palm turns the view; the head only where it is turned on, in the tuning panel or ?head)
+    if (!(TUNING.headOn || q.has('head'))) { so.look.x = 0; so.look.y = 0; }
+    if (!cleave?.locked && !window.__found?.teaching) { inp.look.x += so.look.x + (tune?.calibrating ? 0 : hands.palmLook); inp.look.y += so.look.y; }
     if (Math.hypot(inp.move.x, inp.move.y) < 0.05 && (so.move.x || so.move.y)) { inp.move.x = so.move.x; inp.move.y = so.move.y; }
     const ap = steer.aim ? groundAt(steer.aim) : null;
     aimRing.visible = Boolean(ap); if (ap) aimRing.position.set(ap.x, ap.y + 0.06, ap.z);

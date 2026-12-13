@@ -8,9 +8,9 @@
 //    in this browser (localStorage) and used again next time.
 //  - Every 10 s the console gets a line of how often the hands and the body were seen, steps and pinches, so feedback
 //    on how it feels can be matched to numbers.
-import { WALK, swingOf } from './walk.js';
+import { WALK, swingOf, armOf } from './walk.js';
 import { TUNING } from './steer.js';
-import { PINCH } from './hands.js';
+import { PINCH, PALM } from './hands.js';
 import { NATURE } from './nature.js';
 import { pinchOf } from './steer.js';
 
@@ -18,6 +18,10 @@ const KEY = 'magician.tune';
 /** The settings the panel and the calibration change: [label, object, field, min, max, step]. */
 export const KNOBS = [
   ['Shoulder swing for a step', WALK, 'swing', 0.01, 0.1, 0.002],
+  ['Arm swing for a step', WALK, 'arm', 0.04, 0.4, 0.005],
+  ['Palm turn speed', PALM, 'rate', 3, 20, 0.5],
+  ['Palm still zone', PALM, 'dead', 0, 0.1, 0.005],
+  ['Head turns view (0 off, 1 on)', TUNING, 'headOn', 0, 1, 1],
   ['Head turn: view per head', TUNING, 'gain', 1.5, 8, 0.1],
   ['Head: still zone', TUNING, 'dead', 0, 0.08, 0.005],
   ['Pinch closes below', PINCH, 'close', 0.15, 0.5, 0.01],
@@ -26,8 +30,9 @@ export const KNOBS = [
 ];
 
 /** What calibration sets from what it saw: the shoulders' largest swing from rest and the head's largest turn. */
-export function fitted({ swingPeak, headPeak }) {
+export function fitted({ swingPeak, headPeak, armPeak = 0 }) {
   const out = {};
+  if (armPeak > 0.05) out.arm = Math.min(0.4, Math.max(0.05, armPeak * 0.4));
   if (swingPeak > 0.01) out.swing = Math.min(0.08, Math.max(0.012, swingPeak * 0.4));
   if (headPeak > 0.05) out.gain = Math.min(8, Math.max(2, 1.2 / Math.max(0.05, headPeak - TUNING.dead)));
   return out;
@@ -56,6 +61,8 @@ export function createTune({ hands, steer, shoulders }) {
   const panel = document.createElement('div'); panel.id = 'mg-tune'; panel.hidden = true;
   panel.innerHTML = `<h3>TUNING</h3>
     <div class="m"><b>Shoulders</b><i id="mg-sw"><s></s><u></u><u></u></i></div>
+    <div class="m"><b>Arms</b><i id="mg-ar"><s></s><u></u><u></u></i></div>
+    <div class="m"><b>Left palm</b><i id="mg-pl"><s></s></i></div>
     <div class="m"><b>Head turn</b><i id="mg-hd"><s></s></i></div>
     <div class="m"><b>Pinch</b><i id="mg-pc"><s></s><u></u><u></u></i></div>
     <div class="m"><b>Seen</b><span id="mg-seen"></span></div>
@@ -72,9 +79,10 @@ export function createTune({ hands, steer, shoulders }) {
 
   // ---- calibration ----
   const cal = document.createElement('div'); cal.id = 'mg-cal'; cal.style.opacity = '0'; document.body.appendChild(cal);
-  const STEPS = [['1 / 3', 'Sit still', 1.8], ['2 / 3', 'Swing your shoulders', 2.2], ['3 / 3', 'Turn your head, and back', 2.2]];
+  const ALL = [['Sit still', 1.8], ['Walk in place: swing your arms and shoulders', 2.6], ['Turn your head, and back', 2.2]];
+  let STEPS = ALL;
   let c = null;
-  function calibrate() { c = { i: 0, t: 0, swings: [], yaws: [], swingRest: 0, yawRest: 0, swingPeak: 0, headPeak: 0 }; steer.recalibrate?.(); cal.style.opacity = '1'; }
+  function calibrate() { const use = TUNING.headOn ? ALL : ALL.slice(0, 2); STEPS = use.map(([w, len], i) => [`${i + 1} / ${use.length}`, w, len]); c = { i: 0, t: 0, swings: [], arms: [], yaws: [], swingRest: 0, armRest: 0, yawRest: 0, swingPeak: 0, armPeak: 0, headPeak: 0 }; steer.recalibrate?.(); cal.style.opacity = '1'; }
 
   // ---- stats ----
   let st = { t: 0, frames: 0, hand: 0, pose: 0, pinches: 0, was: false, steps0: shoulders?.steps ?? 0 };
@@ -90,6 +98,9 @@ export function createTune({ hands, steer, shoulders }) {
       if (!panel.hidden) {
         const base = shoulders?.base ?? 0, scale = 0.12;
         meter('#mg-sw', sw == null ? 0 : (sw - base) / scale, [WALK.swing / scale, -WALK.swing / scale]);
+        const am = pose ? armOf(pose) : null;
+        meter('#mg-ar', am == null ? 0 : (am - (shoulders?.armBase ?? 0)) / 0.5, [WALK.arm / 0.5, -WALK.arm / 0.5]);
+        meter('#mg-pl', hands.palmOn ? (hands.palmLook / Math.max(dt, 1e-3)) / 3 : 0);
         meter('#mg-hd', yaw == null ? 0 : yaw / 0.4);
         meter('#mg-pc', pr == null ? 0 : (pr - 0.5) / 0.5, [(PINCH.close - 0.5) / 0.5, (PINCH.open - 0.5) / 0.5]);
         panel.querySelector('#mg-seen').textContent = `hands ${f.left ? 'L' : '-'}${f.right ? 'R' : '-'} · body ${pose ? 'yes' : 'no'} · steps ${shoulders?.steps ?? 0}`;
@@ -97,17 +108,20 @@ export function createTune({ hands, steer, shoulders }) {
       if (c) {
         c.t += dt; const [s, w, len] = STEPS[c.i];
         cal.innerHTML = `<div class="s">${s}</div><div class="w">${w}</div><div class="bar"><i style="transform:scaleX(${Math.min(1, c.t / len)})"></i></div>`;
-        if (c.i === 0) { if (sw != null) c.swings.push(sw); if (yaw != null) c.yaws.push(yaw); }
+        const am = pose ? armOf(pose) : null;
+        if (c.i === 0) { if (sw != null) c.swings.push(sw); if (am != null) c.arms.push(am); if (yaw != null) c.yaws.push(yaw); }
         if (c.i === 1 && sw != null) c.swingPeak = Math.max(c.swingPeak, Math.abs(sw - c.swingRest));
+        if (c.i === 1 && am != null) c.armPeak = Math.max(c.armPeak, Math.abs(am - c.armRest));
         if (c.i === 2 && yaw != null) c.headPeak = Math.max(c.headPeak, Math.abs(yaw - c.yawRest));
         if (c.t >= len) {
-          if (c.i === 0) { const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0); c.swingRest = mean(c.swings); c.yawRest = mean(c.yaws); }
+          if (c.i === 0) { const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0); c.swingRest = mean(c.swings); c.armRest = mean(c.arms); c.yawRest = mean(c.yaws); }
           c.i++; c.t = 0;
           if (c.i === STEPS.length) {
             const got = fitted(c);
             if (got.swing) WALK.swing = got.swing;
             if (got.gain) TUNING.gain = got.gain;
-            console.info('[magician] calibrated:', JSON.stringify({ swingPeak: +c.swingPeak.toFixed(3), headPeak: +c.headPeak.toFixed(3), ...got }));
+            if (got.arm) WALK.arm = got.arm;
+            console.info('[magician] calibrated:', JSON.stringify({ swingPeak: +c.swingPeak.toFixed(3), armPeak: +c.armPeak.toFixed(3), headPeak: +c.headPeak.toFixed(3), ...got }));
             save(); showValues(); c = null; cal.style.opacity = '0';
           }
         }

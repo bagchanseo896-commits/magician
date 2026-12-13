@@ -24,7 +24,7 @@ onmessage = (e) => {
     const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y]));
     // (the body every other picture, from a small copy: the shoulders and the head turn slowly next to the hands)
     let pose;
-    if (body && small) { const pr = body.detectForVideo(small, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z]) : null; }
+    if (body && small) { const pr = body.detectForVideo(small, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z, p.visibility ?? 1]) : null; }
     postMessage({ hands, pose, ms: performance.now() - t0 });
   } catch (err) { postMessage({ error: String(err?.message ?? err) }); }
   finally { bmp.close(); small?.close(); }

@@ -39,6 +39,7 @@ export const TUNING = {
   close: 0.32, open: 0.5,   // pinch: closed below this, opened above that (between, as it was)
   hold: 0.06,        // s a pinch has to be held before it counts
   arrive: 0.9,       // m from where it was going: there
+  headOn: 0,         // MAGICIAN: the head turns the view only when this is 1 (the left palm does it otherwise)
 };
 
 export function createSteer(T = TUNING) {

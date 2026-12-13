@@ -71,7 +71,7 @@ export async function webcamSource() {
     busy = false;
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
     hands = handsOf(d.hands ?? []);
-    if (d.pose !== undefined) { pose = d.pose ? d.pose.map(([x, y, z]) => ({ x: 1 - x, y, z })) : null; head = headOfPose(pose); }
+    if (d.pose !== undefined) { pose = d.pose ? d.pose.map(([x, y, z, v]) => ({ x: 1 - x, y, z, v })) : null; head = headOfPose(pose); }
     track.results++; track.ms += ((d.ms ?? 0) - track.ms) * 0.1;
   };
   const send = async () => {
@@ -110,7 +110,7 @@ export async function webcamSourceMain() {
         const now = performance.now(), res = marker.detectForVideo(video, now);
         // (the face every other picture: the head turns slowly next to the hands)
         odd = !odd;
-        if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z })) : null; head = headOfPose(pose); }
+        if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z, v: p.visibility ?? 1 })) : null; head = headOfPose(pose); }
         hands = { left: null, right: null };
         const seen = (res.landmarks ?? []).map((pts) => {
           const m = pts.map((p) => ({ x: 1 - p.x, y: p.y }));   // mirrored, as seen

@@ -6,7 +6,8 @@ import { pinchOf } from './steer.js';
 //               the pinch let go            -> the cut
 //               a fist (before the pinch)   -> put away, nothing comes of it
 //   left hand:  the index pointing at the ground, pinched -> walk there (steer.js); a fist stops
-//               the palm swept sideways      -> the book's page turns
+//               thumb and index pinched, flicked sideways -> the book's page turns (MAGICIAN)
+//               the open palm held up, moved off where it opened -> the view turns that way (MAGICIAN)
 // The hands come from a source that can be swapped: `demo` (a script, no camera) or `mediapipe` (the webcam, through
 // MediaPipe's hand landmarker in the browser; see camera.js). Each frame a source gives
 //   { left: hand | null, right: hand | null }, hand = { shape, palm: {x, y}, tip: {x, y} } in 0..1 of the view
@@ -28,6 +29,16 @@ export function shapeOf(pts) {
   if (n === 0) return 'fist';
   if (n >= 3) return 'open';
   return 'other';
+}
+
+/** MAGICIAN: turning the view with the left palm. Held up open, where it opened is the middle; moved to one side of it,
+ *  the view turns that way, faster the further it is (past a small still zone), smoothly. */
+export const PALM = { dead: 0.035, rate: 9, smooth: 10, up: 0.72, settle: 0.15, flick: 0.11 };
+
+/** The view's turn rate (rad/s, + to the right) for the palm this far (0..1 of the view) from where it opened. */
+export function palmRate(off, P = PALM) {
+  const a = Math.abs(off);
+  return a <= P.dead ? 0 : Math.sign(off) * (a - P.dead) * P.rate;
 }
 
 export const PINCH = { close: 0.32, open: 0.5, hold: 0.06 };   // closed below, opened above, held this long (as steer.js)
@@ -56,6 +67,8 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
     walk: { x: 0, y: 0, on: false },
     /** a page turned this frame: 1 on, -1 back, 0 none */
     flip: 0,
+    /** the view's turn this frame from the left palm (rad, + to the right), and whether it is steering now */
+    palmLook: 0, palmOn: false,
     use(source) { src = source; source.init?.(); },
     /** what the source sees now, without playing it (the title waits for a raised hand with it) */
     peek() { return src?.read?.(0) ?? null; },
@@ -128,12 +141,23 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
       const l = f.left;
       api.walk.on = false;
       // (walking is steer.js now: the left hand points at a place and pinches to go there)
-      // a page: the open left palm swept sideways fast (and not while pointing)
-      if (l && l.shape === 'open') {
+      // MAGICIAN: the view: the open left palm held up steers it (where it opened is the middle)
+      const pinchL = l ? (l.pinch ?? (l.pts ? pinchOf(l.pts) : null)) : null;
+      const steering = Boolean(l && l.shape === 'open' && l.palm.y < PALM.up && !(pinchL != null && pinchL < PINCH.close));
+      if (steering) {
+        left.openT = (left.openT ?? 0) + dt;
+        if (left.openT >= PALM.settle && left.anchor == null) left.anchor = l.palm.x;
+      } else { left.openT = 0; left.anchor = null; }
+      const wantRate = left.anchor != null ? palmRate(l.palm.x - left.anchor) : 0;
+      left.rate = (left.rate ?? 0) + (wantRate - (left.rate ?? 0)) * Math.min(1, dt * PALM.smooth);
+      if (Math.abs(left.rate) < 1e-3 && !wantRate) left.rate = 0;
+      api.palmLook = left.rate * dt; api.palmOn = left.anchor != null;
+      // a page: the left thumb and index pinched (holding a page's corner) and flicked sideways
+      if (l && pinchL != null && pinchL < PINCH.close) {
         left.palmX.push([performance.now(), l.palm.x]);
-        while (left.palmX.length && performance.now() - left.palmX[0][0] > 250) left.palmX.shift();
+        while (left.palmX.length && performance.now() - left.palmX[0][0] > 300) left.palmX.shift();
         const sweep = left.palmX.length > 1 ? l.palm.x - left.palmX[0][1] : 0;
-        if (Math.abs(sweep) > 0.16 && flips <= 0) { api.flip = sweep < 0 ? 1 : -1; flips = 0.6; left.palmX.length = 0; }
+        if (Math.abs(sweep) > PALM.flick && flips <= 0) { api.flip = sweep < 0 ? 1 : -1; flips = 0.6; left.palmX.length = 0; }
       } else left.palmX.length = 0;
       flips = Math.max(0, flips - dt);
     },
@@ -167,7 +191,8 @@ export function demoSource() {
       t += dt;
       let right = null, left = null;
       for (const [at, a, b, w] of SLASHES) { const r = slash(t - at, a, b, w); if (r) right = r; }
-      if (t > 3.6 && t < 4.0) { const k = (t - 3.6) / 0.4; left = H('open', 0.35 - 0.25 * k, 0.6); }            // the page
+      if (t > 3.5 && t < 4.0) { const k = Math.max(0, (t - 3.7) / 0.3); left = { ...H('point', 0.35 - 0.25 * k, 0.6), pinch: 0.1 }; }   // the page: pinched, flicked
+      if (t > 7.0 && t < 8.6) { const k = Math.min(1, Math.max(0, (t - 7.4) / 0.4)); left = H('open', 0.3 + 0.12 * k, 0.45); }          // the palm held up, moved right: the view turns
       if (t > 4.4 && t < 6.0) left = { ...H('point', 0.3, 0.7, 0.36, 0.58), pinch: t > 5.0 && t < 5.4 ? 0.1 : 1.1 };   // points ahead, pinches: walk there
       if (t > 9.0 && t < 10.0) left = { ...H('point', 0.3, 0.7, 0.62, 0.6), pinch: t > 9.5 && t < 9.8 ? 0.1 : 1.1 };    // and off to the right
       return { left, right };

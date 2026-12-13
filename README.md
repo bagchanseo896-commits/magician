@@ -26,11 +26,12 @@ Without `cam` it plays with the keyboard and mouse.
 
 | Do | What happens |
 | --- | --- |
-| Turn your head | The view turns with it and stays when you look back (a ratchet). Past about 25 degrees it keeps turning. K resets where your head rests. |
-| Move your shoulders in turn, as when walking | Walk forward, a step for each swing. |
+| Hold your left palm up, open, and move it left or right | The view turns that way, faster the further from where you opened it. Close or lower the hand to stop. |
+| Swing your arms, or your shoulders, as when walking | Walk forward, a step for each swing; both together and quicker is brisker, then a run. Stop and you stand. |
 | Right index up, then pinch thumb and index and draw, then let go | Cleave along the line drawn. A fist before the pinch puts it away. |
 | Right index pointing (other spells) | Cast or pour the selected spell; open the hand to throw. |
-| Left palm swept sideways | Turn the spellbook's page. |
+| Left thumb and index pinched, flicked sideways | Turn the spellbook's page. |
+| Head turn (off by default; T panel or `?head`) | The view turns with the head as a ratchet. K resets where your head rests. |
 | A hand on the pond, a campfire, dandelions or a sprout | Play with it, until you realise its magic. |
 | L / C | Show or hide the drawn hands / the webcam picture. |
 
@@ -57,8 +58,9 @@ All images are rendered by the game itself (`tools/key-art.mjs`, `tools/title-lo
 
 ## Fitting it to you (webcam)
 
-When play begins with the webcam, a short calibration runs (about six seconds): sit still, swing your shoulders as in
-walking, then turn your head and back. It sets how far a swing must go to be a step and how far the view turns for
-your head. B runs it again. T opens the tuning panel: live meters of what the camera sees, and sliders for the
-shoulder step, head turn, still zone, pinch and the sprout's "hold still"; they are kept in this browser. Every 10 s
+When play begins with the webcam, a short calibration runs (about six seconds): sit still, swing your arms and shoulders as in
+walking (and turn your head, if it is turned on). It sets how far a shoulder or arm swing must go to be a step (and, with the head
+turned on, how far the view turns for it). B runs it again. T opens the tuning panel: live meters of what the camera sees, and sliders for the
+shoulder and arm step, palm turn speed and still zone, head turn (on/off, gain, still zone), pinch and the sprout's
+"hold still"; they are kept in this browser. Every 10 s
 the console (F12) logs how often your hands and body were seen, steps and pinches.
