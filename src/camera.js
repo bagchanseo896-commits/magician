@@ -34,6 +34,28 @@ export async function loadFace() {
   return vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'GPU' }, runningMode: 'VIDEO', numFaces: 1 });
 }
 
+/** MAGICIAN: the webcam, asked for again every 3 s while another app or tab holds it, with a note on the screen
+ *  saying so (a busy camera otherwise fails without a word). Refused outright (no permission), it gives up. */
+async function openCamera() {
+  let note = null;
+  for (let i = 0; ; i++) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+      note?.remove(); return s;
+    } catch (e) {
+      if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { note?.remove(); throw e; }
+      if (!note) {
+        note = document.createElement('div');
+        note.style.cssText = 'position:fixed;left:50%;top:14vh;transform:translateX(-50%);z-index:20;padding:1.2vh 2.4vh;border-radius:1vh;background:rgba(10,12,24,0.85);border:1px solid rgba(240,216,156,0.45);color:#f3e4c0;font:1.7vh Palatino Linotype,Georgia,serif;letter-spacing:0.08em;text-align:center';
+        document.body.appendChild(note);
+      }
+      note.innerHTML = 'The camera is in use by another app or tab.<br><span style="opacity:0.7">Close it, and this will start by itself.</span>';
+      console.warn('[magician] camera busy (' + (e?.name ?? e) + '), trying again');
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+}
+
 /** The hands and the body from the camera's numbers (mirrored, as seen), as the rest of the game takes them. */
 function handsOf(list) {
   const hands = { left: null, right: null };
@@ -62,7 +84,7 @@ export async function webcamSource() {
   if (!started) { worker.terminate(); return webcamSourceMain(); }
   const video = document.createElement('video');
   video.playsInline = true; video.muted = true;
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+  video.srcObject = await openCamera();
   await video.play();
   window.__book?.showCamera(video);
   const track = window.__track = { mode: 'worker', results: 0, ms: 0 };
@@ -98,7 +120,7 @@ export async function webcamSourceMain() {
   let head = null, pose = null, odd = false;
   const video = document.createElement('video');
   video.playsInline = true; video.muted = true;
-  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+  video.srcObject = await openCamera();
   await video.play();
   window.__book?.showCamera(video);
   let last = -1, hands = { left: null, right: null };
