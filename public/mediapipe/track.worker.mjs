@@ -9,7 +9,7 @@ async function init() {
   const files = await vision.FilesetResolver.forVisionTasks(`${base}wasm`, true);
   hand = await vision.HandLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: 'GPU' },
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.5,
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
   // (MediaPipe clears self.ModuleFactory once a task is made, and a module that is imported again is not run again, so
   //  the second task would find none: it is put back from the module's own export first)
@@ -20,22 +20,24 @@ async function init() {
   //  the GPU makes what it needs, happens while the game is loading and not in the first seconds of play)
   try {
     for (const [w, h] of [[640, 480], [640, 480]]) { const c = new OffscreenCanvas(w, h); c.getContext('2d').fillRect(0, 0, w, h); const b = c.transferToImageBitmap(); hand.detectForVideo(b, performance.now()); b.close(); }
-    if (body) for (let i = 0; i < 2; i++) { const c = new OffscreenCanvas(320, 240); c.getContext('2d').fillRect(0, 0, 320, 240); const b = c.transferToImageBitmap(); body.detectForVideo(b, performance.now() + i); b.close(); }
+    if (body) for (let i = 0; i < 2; i++) { const c = new OffscreenCanvas(640, 480); c.getContext('2d').fillRect(0, 0, 640, 480); const b = c.transferToImageBitmap(); body.detectForVideo(b, performance.now() + i); b.close(); }
   } catch (e) { postMessage({ warn: `warm-up: ${e?.message ?? e}` }); }
   postMessage({ ready: true, pose: Boolean(body) });
 }
 onmessage = (e) => {
   const { bmp, small, t } = e.data;
-  if (!hand) { bmp?.close(); small?.close(); return; }
+  if (!hand) { bmp?.close(); if (small instanceof ImageBitmap) small.close(); return; }
   const t0 = performance.now();
   try {
     const res = hand.detectForVideo(bmp, t);
     const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y]));
-    // (the body every other picture, from a small copy: the shoulders and the head turn slowly next to the hands)
+    // (MediaPipe's guess at which hand each is, and how sure: 'Left' or 'Right' as it names them)
+    const sides = (res.handednesses ?? res.handedness ?? []).map((c) => [c?.[0]?.categoryName ?? '', c?.[0]?.score ?? 0]);
+    // (the body every other picture, from the full picture (a small copy lost the shoulders of a player sat back))
     let pose;
-    if (body && small) { const pr = body.detectForVideo(small, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z, p.visibility ?? 1]) : null; }
-    postMessage({ hands, pose, ms: performance.now() - t0 });
+    if (body && small) { const pr = body.detectForVideo(small instanceof ImageBitmap ? small : bmp, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z, p.visibility ?? 1]) : null; }
+    postMessage({ hands, sides, pose, ms: performance.now() - t0 });
   } catch (err) { postMessage({ error: String(err?.message ?? err) }); }
-  finally { bmp.close(); small?.close(); }
+  finally { bmp.close(); if (small instanceof ImageBitmap) small.close(); }
 };
 init().catch((e) => postMessage({ error: `init: ${e?.message ?? e}` }));

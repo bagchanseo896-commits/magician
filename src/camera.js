@@ -14,7 +14,7 @@ export async function loadMarker() {
   const files = await vision.FilesetResolver.forVisionTasks(`${base}wasm`);
   return vision.HandLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: 'GPU' },
-    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.5,
+    runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
 }
 
@@ -56,17 +56,38 @@ async function openCamera() {
   }
 }
 
-/** The hands and the body from the camera's numbers (mirrored, as seen), as the rest of the game takes them. */
-function handsOf(list) {
+/** MAGICIAN: which hand is which. It was by place alone (the one further right is the right hand), so a left fist
+ *  dragged over to the right became the right hand and took out the Cleave. Now MediaPipe's own guess is taken, as
+ *  sure as it is; and whether its names are the player's or the other way round (they depend on the picture being
+ *  mirrored or not) is learnt, from the frames where both hands are seen apart: there place is sure. `?swaphands`
+ *  turns it round by hand. Pure but for that memory, which is kept here. */
+// (?posesmall: the body from a quarter-size copy, as before: cheaper, worse for a player sat back)
+const POSE_SMALL = new URLSearchParams(globalThis.location?.search ?? '').has('posesmall');
+export const SIDES = { votes: 0, swap: new URLSearchParams(globalThis.location?.search ?? '').has('swaphands') };
+export function handsOf(list, sides = []) {
   const hands = { left: null, right: null };
-  const seen = list.map((pts) => {
+  const seen = list.map((pts, i) => {
     const m = pts.map(([x, y]) => ({ x: 1 - x, y }));
-    return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m };
+    return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m, said: sides[i]?.[0] ?? '', sure: sides[i]?.[1] ?? 0 };
   });
-  // the one further right is the right hand (by place, not by MediaPipe's guess)
   seen.sort((a, b) => a.palm.x - b.palm.x);
-  if (seen.length === 1) { if (seen[0].palm.x > 0.45) hands.right = seen[0]; else hands.left = seen[0]; }
-  else if (seen.length >= 2) { hands.left = seen[0]; hands.right = seen[seen.length - 1]; }
+  // MediaPipe names its hands as if the picture were a mirror; this picture is not, so its 'Left' is the player's right
+  // (learnt as it goes, from both hands seen well apart)
+  if (seen.length >= 2 && seen[0].said && seen[1].said && seen[0].said !== seen[1].said && seen[1].palm.x - seen[0].palm.x > 0.15) {
+    SIDES.votes = Math.max(-30, Math.min(30, SIDES.votes + (seen[1].said === 'Left' ? 1 : -1)));
+  }
+  const leftIsRight = SIDES.votes >= 0;   // (MediaPipe's 'Left' is the player's right: so it is for a webcam not mirrored)
+  const sideOf = (h) => { const r = (h.said === 'Left') === leftIsRight; return SIDES.swap ? !r : r; };
+  if (seen.length === 1) {
+    const h = seen[0];
+    if (h.said && h.sure > 0.6) { if (sideOf(h)) hands.right = h; else hands.left = h; }
+    else if (h.palm.x > 0.45) hands.right = h; else hands.left = h;
+  } else if (seen.length >= 2) {
+    const a = seen[0], b = seen[seen.length - 1];
+    // two: by place, unless MediaPipe is sure both ways that they are crossed
+    if (a.said && b.said && a.said !== b.said && a.sure > 0.85 && b.sure > 0.85 && sideOf(a) && !sideOf(b)) { hands.right = a; hands.left = b; }
+    else { hands.left = a; hands.right = b; }
+  }
   return hands;
 }
 
@@ -86,13 +107,13 @@ export async function webcamSource() {
   video.playsInline = true; video.muted = true;
   video.srcObject = await openCamera();
   await video.play();
-  window.__book?.showCamera(video);
+  window.__book?.showCamera(video); window.__camVideo = video;
   const track = window.__track = { mode: 'worker', results: 0, ms: 0 };
   let hands = { left: null, right: null }, pose = null, head = null, busy = false, last = -1, odd = false;
   worker.onmessage = (e) => {
     busy = false;
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
-    hands = handsOf(d.hands ?? []);
+    hands = handsOf(d.hands ?? [], d.sides ?? []);
     if (d.pose !== undefined) { pose = d.pose ? d.pose.map(([x, y, z, v]) => ({ x: 1 - x, y, z, v })) : null; head = headOfPose(pose); }
     track.results++; track.ms += ((d.ms ?? 0) - track.ms) * 0.1;
   };
@@ -100,11 +121,11 @@ export async function webcamSource() {
     if (!busy && video.readyState >= 2 && video.currentTime !== last) {
       last = video.currentTime; busy = true;
       try {
-        // (the hands from the picture as it is; the body, every other picture, from a quarter-size copy: enough for shoulders and head)
+        // (the hands from the picture as it is; the body every other picture, from the same picture)
         odd = !odd;
         const bmp = await createImageBitmap(video);
-        const small = odd ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'low' }) : null;
-        worker.postMessage({ bmp, small, t: performance.now() }, small ? [bmp, small] : [bmp]);
+        const small = odd && POSE_SMALL ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'medium' }) : null;
+        worker.postMessage({ bmp, small: small ?? odd, t: performance.now() }, small ? [bmp, small] : [bmp]);
       } catch { busy = false; }
     }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else setTimeout(send, 16);
@@ -122,7 +143,7 @@ export async function webcamSourceMain() {
   video.playsInline = true; video.muted = true;
   video.srcObject = await openCamera();
   await video.play();
-  window.__book?.showCamera(video);
+  window.__book?.showCamera(video); window.__camVideo = video;
   let last = -1, hands = { left: null, right: null };
   return {
     name: 'mediapipe',
@@ -133,15 +154,7 @@ export async function webcamSourceMain() {
         // (the face every other picture: the head turns slowly next to the hands)
         odd = !odd;
         if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z, v: p.visibility ?? 1 })) : null; head = headOfPose(pose); }
-        hands = { left: null, right: null };
-        const seen = (res.landmarks ?? []).map((pts) => {
-          const m = pts.map((p) => ({ x: 1 - p.x, y: p.y }));   // mirrored, as seen
-          return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m };
-        });
-        // the one further right is the right hand (as in the Godot prototype: by place, not by MediaPipe's guess)
-        seen.sort((a, b) => a.palm.x - b.palm.x);
-        if (seen.length === 1) { if (seen[0].palm.x > 0.45) hands.right = seen[0]; else hands.left = seen[0]; }
-        else if (seen.length >= 2) { hands.left = seen[0]; hands.right = seen[seen.length - 1]; }
+        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]));
       }
       hands.head = head; hands.pose = pose;
       return hands;

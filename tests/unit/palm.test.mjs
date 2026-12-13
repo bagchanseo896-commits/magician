@@ -43,3 +43,16 @@ test('a page: pinched or two fingers swept either way turns it; a fist dragged d
   assert.equal(play(fresh(), hold(9, (i) => hand('three', 0.4 - i * 0.02))).flips, 1, 'two fingers');
   assert.equal(play(fresh(), hold(9, (i) => hand('fist', 0.4 - i * 0.03, 0.5, { pinch: 0.1 }))).flips, 0, 'a fist');
 });
+
+// MAGICIAN: which hand is which (camera.js): MediaPipe's names, learnt the right way round, not place alone.
+test('a lone left hand moved over to the right side stays the left hand', async () => {
+  const { handsOf, SIDES } = await import('../../src/camera.js');
+  SIDES.votes = 0;
+  const at = (x) => Array.from({ length: 21 }, (_, i) => [1 - x + (i % 3) * 0.01, 0.5 - (i % 5) * 0.02]);   // (raw picture: x mirrored back)
+  // both seen apart: the player's right (on the right as seen) is named 'Left' by MediaPipe
+  for (let i = 0; i < 5; i++) handsOf([at(0.25), at(0.75)], [['Right', 0.95], ['Left', 0.95]]);
+  const h = handsOf([at(0.8)], [['Right', 0.9]]);
+  assert.ok(h.left && !h.right, 'still the left');
+  const r = handsOf([at(0.2)], [['Left', 0.9]]);
+  assert.ok(r.right && !r.left, 'and a lone right on the left side stays the right');
+});

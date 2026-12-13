@@ -50,6 +50,7 @@ import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
 import { createAmbience } from './ambience.js';
 import { createTouch } from './touch.js';
+import { createCamCheck } from './camcheck.js';
 import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
@@ -248,6 +249,9 @@ addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate();
 // the tuning panel (T), and a line of numbers in the console every 10 s
 const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet }) : null;
 window.__intro = intro;
+// MAGICIAN: how well the camera sees the player (shown while calibrating and in the lesson, and whenever it is poor)
+const camCheck = hands && q.has('cam') && !capture ? createCamCheck({ hands }) : null;
+if (camCheck) setInterval(() => camCheck.show(Boolean(tune?.calibrating || intro?.shown)), 300);
 const tune = hands && q.has('cam') ? createTune({ hands, steer, shoulders, onDone: () => { intro?.first(); const h = document.getElementById('hint'); if (h) { h.classList.remove('faded'); setTimeout(() => h.classList.add('faded'), 14000); } } }) : null;
 // (MAGICIAN: with the webcam, the line of controls along the bottom and the pause screen speak of hands, with small
 //  drawings, not of keys and a mouse)
