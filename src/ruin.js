@@ -450,7 +450,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     for (let k = 0; k < ids.length; k++) {
       const piece = s.pieces[ids[k]];
       // (while time is gone back over they are drawn where they were, which the spell of time has written here)
-      if (!replay) { const body = s.bodies[ids[k]], own = cap[k]; pos.set(own ? own.p : body ? body.position : piece.pos, k * 3); rot.set(own ? own.q : body ? body.rotation : piece.rot, k * 4); }
+      if (!replay) { const body = s.bodies[ids[k]], own = cap[k]; if (!own && body?.copyPose) body.copyPose(pos, k * 3, rot, k * 4); else { pos.set(own ? own.p : body ? body.position : piece.pos, k * 3); rot.set(own ? own.q : body ? body.rotation : piece.rot, k * 4); } }
       if (partOfK[k]) continue;
       // (most of them stand still: only one that has moved since it was last drawn is drawn again, and only that stretch of them is sent to the card)
       const p3 = k * 3, q4 = k * 4;

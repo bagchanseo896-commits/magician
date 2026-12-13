@@ -323,6 +323,11 @@ export class Body {
   get rotation(): Quat {
     return this.world.stateOf(this, B_ROT, 4) as Quat;
   }
+  /** MAGICIAN: the position (3) and rotation (4) copied into out at at3 and at4, making no new arrays (read for
+   *  thousands of pieces every frame, the getters above made two arrays each, and the garbage with them). */
+  copyPose(pos: Float32Array, at3: number, rot: Float32Array, at4: number): void {
+    this.world.copyPose(this, pos, at3, rot, at4);
+  }
   get velocity(): Vec3 {
     return this.world.stateOf(this, B_VEL, 3) as Vec3;
   }
@@ -1342,6 +1347,17 @@ export class World {
       this.snapshot.set(data.subarray(k * BODY_FLOATS, (k + 1) * BODY_FLOATS), index * BODY_FLOATS);
       this.readAt[index] = writes;
     });
+  }
+
+  /** @internal MAGICIAN: Body.copyPose. */
+  copyPose(body: Body, pos: Float32Array, at3: number, rot: Float32Array, at4: number): void {
+    if (this.readAt[body.index] >= body.written) {
+      const o = body.index * BODY_FLOATS, S = this.snapshot;
+      pos[at3] = S[o + B_POS]; pos[at3 + 1] = S[o + B_POS + 1]; pos[at3 + 2] = S[o + B_POS + 2];
+      rot[at4] = S[o + B_ROT]; rot[at4 + 1] = S[o + B_ROT + 1]; rot[at4 + 2] = S[o + B_ROT + 2]; rot[at4 + 3] = S[o + B_ROT + 3];
+      return;
+    }
+    pos.set(body.state.position, at3); rot.set(body.state.rotation, at4);
   }
 
   /** @internal A body's state: from the last readback, unless it was written since. */

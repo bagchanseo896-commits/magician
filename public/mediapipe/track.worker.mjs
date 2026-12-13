@@ -10,7 +10,8 @@
 const here = new URL(import.meta.url), base = new URL('./', import.meta.url).href;
 const ROLE = here.searchParams.get('role') ?? 'hand', TRACK = here.searchParams.get('track') ?? 'handcpu';
 const DELEGATE = ROLE === 'hand' ? (TRACK === 'gpu' ? 'GPU' : 'CPU') : TRACK === 'cpu' ? 'CPU' : 'GPU';
-let task = null;
+let task = null, lightAt = -1e9, light = null;
+const lc = new OffscreenCanvas(32, 24), lg = lc.getContext('2d', { willReadFrequently: true });
 async function init() {
   const vision = await import(`${base}vision_bundle.mjs`);
   const files = await vision.FilesetResolver.forVisionTasks(`${base}wasm`, true);
@@ -35,7 +36,10 @@ onmessage = (e) => {
       const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y]));
       // (MediaPipe's guess at which hand each is, and how sure: 'Left' or 'Right' as it names them)
       const sides = (res.handednesses ?? res.handedness ?? []).map((c) => [c?.[0]?.categoryName ?? '', c?.[0]?.score ?? 0]);
-      postMessage({ hands, sides, t, ms: performance.now() - t0 });
+      // (MAGICIAN: how bright the picture is, every 2 s, for the camera panel: here, where waiting for the picture costs
+      //  the game nothing)
+      if (t0 - lightAt > 2000) { lightAt = t0; try { lg.drawImage(bmp, 0, 0, 32, 24); const d = lg.getImageData(0, 0, 32, 24).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; light = s / (d.length / 4) / 255; } catch { /* not this time */ } }
+      postMessage({ hands, sides, t, ms: performance.now() - t0, light });
     } else {
       const b = res.landmarks?.[0];
       postMessage({ pose: b ? b.map((p) => [p.x, p.y, p.z, p.visibility ?? 1]) : null, t, ms: performance.now() - t0 });

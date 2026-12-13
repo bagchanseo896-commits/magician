@@ -35,6 +35,7 @@ export function createCamCheck({ hands }) {
   const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const g = cv.getContext('2d', { willReadFrequently: true });
   let battery = false; const born = performance.now();
   navigator.getBattery?.().then((b) => { const on = () => { battery = !b.charging; }; on(); b.addEventListener('chargingchange', on); }).catch(() => {});
+
   const hist = []; let light = null, wantShown = false, badFor = 0, lastT = performance.now(), lastN = 0, hz = 0;
   const cls = (k) => (k > 0.7 ? 'ok' : k > 0.3 ? 'mid' : 'bad');
   const tick = () => {
@@ -44,7 +45,9 @@ export function createCamCheck({ hands }) {
     while (hist.length && now - hist[0].t > 5000) hist.shift();
     const mean = (k) => hist.reduce((s, h) => s + h[k], 0) / Math.max(1, hist.length);
     const v = window.__camVideo;
-    if (v && v.readyState >= 2) { try { g.drawImage(v, 0, 0, 32, 24); const d = g.getImageData(0, 0, 32, 24).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; light = s / (d.length / 4) / 255; } catch { /* not yet */ } }
+    // (the light: measured in the tracking worker, from the picture it has (drawing the video here to read it made the
+    //  game wait 20-30 ms for the GPU each time))
+    if (window.__track?.light != null) light = window.__track.light;
     const n = window.__track?.results ?? 0; hz = dt > 0 ? (n - lastN) / dt : hz; lastN = n;
     const say = advise({ handsSeen: mean('any'), light, pose: f.pose, battery });
     const late = window.__track?.late ?? null;

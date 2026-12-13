@@ -142,7 +142,7 @@ export async function webcamSource() {
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
     hands = handsOf(d.hands ?? [], d.sides ?? []); stamp = d.t ?? performance.now();
     // (how old a picture's hands are when they come back: taken, sent, found)
-    ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
+    if (d.light != null) track.light = d.light; ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
   };
   if (pOk) poseW.onmessage = (e) => {
     poseBusy = false;
