@@ -49,6 +49,7 @@ import { createShoulderWalk } from './walk.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
 import { createAmbience } from './ambience.js';
+import { createTouch } from './touch.js';
 import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
@@ -228,6 +229,7 @@ const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells
 window.__play = play;
 const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => book.learned(spell) }) : null;
 window.__nature = nature;
+let touch = null;   // (MAGICIAN: made once the sound is there, below)
 if (play) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
 if (found && q.has('allpages')) { found.learnAll(); if (play) { SPELLS.forEach((s, i) => { if (!s.sandbox) spells.learn(i); }); spells.select(SPELLS.findIndex((s) => s.key === 'cleave')); } }
 let mouseHeld = false;
@@ -289,6 +291,7 @@ if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
 // published; and, as a raised hand cannot wake a page's sound, a small note asking for one click until it is awake.
 const ambience = sound && !capture ? createAmbience(sound) : null;
 window.__ambience = ambience;
+if (play && hands) { touch = createTouch({ scene, world, camera, fx, air, near: (g) => nature?.near(g) ?? 0, rustle: (k) => ambience?.rustle(k) }); window.__touch = touch; }
 if (sound && !capture) {
   const note = document.createElement('div'); note.id = 'mg-sound';
   note.style.cssText = 'position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);z-index:8;padding:0.8vh 1.8vh;border-radius:3vh;background:rgba(10,12,24,0.75);border:1px solid rgba(240,216,156,0.45);color:#f3e4c0;font:1.7vh Palatino Linotype,Georgia,serif;letter-spacing:0.12em;cursor:pointer;display:none';
@@ -428,6 +431,7 @@ function tick(dt) {
     if (!f.right && !f.left && mouseHeld) t.push({ x: 0.5, y: 0.5, mouse: true });
     play.update(dt, t);
     nature?.update(dt, t);
+    touch?.update(dt, t.filter((s) => !s.mouse));
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)

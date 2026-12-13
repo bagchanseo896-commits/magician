@@ -20,7 +20,7 @@ export const SPOTS = [
   { key: 'wind', x: 4.5, z: 12.5, r: 2.8, way: 'fast', colour: [0.88, 1, 0.94] },
   { key: 'growth', x: -7.5, z: 24, r: 1.4, way: 'still', colour: [0.55, 1, 0.35] },
 ];
-export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 9, stillBelow: 0.35 };
+export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 18, stillBelow: 0.35, slack: 1.2 };
 
 /** Play gained this frame at a place played with in the given way, from how far the touch moved (m) in dt (s). Pure. */
 export function gainOf(way, moved, dt, T = NATURE) {
@@ -81,11 +81,13 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
 
   const api = {
     places,
+    /** MAGICIAN: how near a point is to a place not yet known, 0 (not on one) to 1 (in its middle), for the touch light */
+    near(g) { let k = 0; for (const p of places) if (p.phase === 'play') k = Math.max(k, 1 - Math.hypot(g.x - p.x, g.z - p.z) / (p.r + NATURE.slack)); return Math.max(0, k); },
     /** the place a touch is on (its key) and whether a right hand is (then it does not take out the Cleave), this frame */
     touchRight: false,
     touchMouse: false,
     /** the middle of the view is on one of the places, not yet known (a mouse press there plays, main.js) */
-    onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + 0.4)); },
+    onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack)); },
     update(dt, touches) {
       api.touchRight = false; api.touchMouse = false;
       const pts = (touches ?? []).slice(0, 2).map((s) => ({ s, g: s ? groundAt(s.x, s.y) : null }));
@@ -98,7 +100,7 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
         const near = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
         if (near < 26 && (glintT -= dt / places.length) < 0) { glintT = 0.25; const a = Math.random() * 6.283, r = Math.random() * p.r; fx.spawn({ kind: 3, x: p.x + Math.cos(a) * r, y: p.root.position.y + 0.3 + 0.5 * Math.random(), z: p.z + Math.sin(a) * r, vy: 0.15, life: 0.6, size: [0.08, 0.03], colour: p.colour }); }
         let touched = null;
-        for (const { s, g } of pts) if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + 0.4) { touched = g; if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; break; }
+        for (const { s, g } of pts) if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { touched = g; if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; break; }
         if (!touched) { p.last = null; p.play = Math.max(0, p.play - NATURE.fade * dt); continue; }
         const moved = p.last ? Math.hypot(touched.x - p.last.x, touched.z - p.last.z) : 0;
         const motion = p.last ? { x: (touched.x - p.last.x) / Math.max(dt, 1e-3), z: (touched.z - p.last.z) / Math.max(dt, 1e-3) } : { x: 0, z: 0 };

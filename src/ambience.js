@@ -48,6 +48,8 @@ export function createAmbience(sound) {
   return {
     /** how loud it is now (rms of the last 40 ms), for checks */
     get level() { tap.getFloatTimeDomainData(td); let q = 0; for (const v of td) q += v * v; return Math.sqrt(q / td.length); },
+    /** a rustle of leaves now (a tree touched), 0..1 */
+    rustle(level) { if (ctx.state !== 'running') return; const at = now(); leaves.g.gain.cancelScheduledValues(at); leaves.g.gain.setTargetAtTime(0.25 * level, at, 0.03); leaves.g.gain.setTargetAtTime(0.02, at + 0.35, 0.4); grass.g.gain.setTargetAtTime(0.06 * level, at, 0.05); },
     /** Each frame: what is about the player (world: the meadow; walker: the player; calm: 0 while birds have fled). */
     update(dt, world, walker, calm = 1) {
       if (ctx.state !== 'running') return;

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { SPELLS } from './spells.js';
 
 /** How much play is enough, and how quickly it fades when left alone (s). Tuning. */
-export const PLAY = { need: 1, perMetre: 0.045, perSecondStill: 0.01, fade: 0.012, reach: 8 };
+export const PLAY = { need: 1, perMetre: 0.045, perSecondStill: 0.01, fade: 0.012, reach: 18 };
 
 /** Play gained this frame from how far the touch moved over the water (m) and for how long (s). Pure, for tests. */
 export function playGain(moved, dt, T = PLAY) {
