@@ -4,17 +4,19 @@
 // MediaPipe Tasks Vision (Google, Apache-2.0; see LICENSE and NOTICE here), the module build of its wasm.
 let hand = null, body = null, odd = false;
 const base = new URL('./', import.meta.url).href;
+// (MAGICIAN: where the models run: the GPU (shared with the game's drawing) or the CPU (?track=cpu on the page))
+const DELEGATE = new URL(import.meta.url).searchParams.get('track') === 'cpu' ? 'CPU' : 'GPU';
 async function init() {
   const vision = await import(`${base}vision_bundle.mjs`);
   const files = await vision.FilesetResolver.forVisionTasks(`${base}wasm`, true);
   hand = await vision.HandLandmarker.createFromOptions(files, {
-    baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: 'GPU' },
+    baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: DELEGATE },
     runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
   });
   // (MediaPipe clears self.ModuleFactory once a task is made, and a module that is imported again is not run again, so
   //  the second task would find none: it is put back from the module's own export first)
   try { const m = await import(`${base}wasm/vision_wasm_module_internal.js`); self.ModuleFactory = m.default ?? self.ModuleFactory; } catch (e) { postMessage({ warn: `wasm module: ${e?.message ?? e}` }); }
-  body = await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: 'GPU' }, runningMode: 'VIDEO', numPoses: 1 })
+  body = await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: DELEGATE }, runningMode: 'VIDEO', numPoses: 1 })
     .catch((e) => { postMessage({ warn: `no pose landmarker: ${e?.message ?? e}` }); return null; });
   // (each model run once or twice on blank pictures of the sizes it will get, so its first real run, which is slow while
   //  the GPU makes what it needs, happens while the game is loading and not in the first seconds of play)

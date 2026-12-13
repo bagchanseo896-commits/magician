@@ -89,10 +89,20 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-// (MAGICIAN: with the webcam, tracking shares the GPU, so the picture starts at 1 pixel per CSS pixel and the
-//  governor below moves it between 0.6 and 1.25 to keep the frame rate up)
+// (MAGICIAN: with the webcam, tracking shares the GPU: the quality below starts low, and the governor moves it)
 const camPlay = q.has('cam') && !capture;
-renderer.setPixelRatio(capture ? 1 : camPlay ? 1 : Math.min(devicePixelRatio, 1.5));
+// MAGICIAN: quality, three ways (Q goes round them; kept in this browser; ?quality=low|medium|high). Measured on the
+// owner's laptop on the charger with the webcam tracking: the old webcam setting (1 pixel a pixel, 3/4 of the grass,
+// 2048 shadow) ran at 36 fps (p95 51 ms); LOW (3/4 pixel, 3/10 grass, 1024 shadow) at a locked 60 (p95 17 ms), and the
+// tracking itself went from 112 to 36 ms a picture, having the GPU more to itself.
+const QUALITY = {
+  low: { ratio: 0.75, min: 0.5, max: 0.9, grass: 0.3, floor: 0.2, shadow: 1024 },
+  medium: { ratio: 1, min: 0.6, max: 1.1, grass: 0.55, floor: 0.3, shadow: 2048 },
+  high: { ratio: Math.min(devicePixelRatio, 1.5), min: 0.8, max: Math.min(devicePixelRatio, 1.5), grass: 1, floor: 0.5, shadow: 4096 },
+};
+const qualityName = (() => { const w = q.get('quality'); if (QUALITY[w]) return w; try { const s = localStorage.getItem('magician.quality'); if (QUALITY[s]) return s; } catch { /* private */ } return camPlay ? 'low' : 'high'; })();
+const quality = QUALITY[qualityName];
+renderer.setPixelRatio(capture ? 1 : quality.ratio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -113,7 +123,7 @@ document.getElementById('view').appendChild(renderer.domElement);
 const fitting = [];
 let fitW = 0, fitH = 0;
 /** MAGICIAN: the frame-rate governor. Under 50 fps for 1.5 s, fewer pixels; over 58 for 4 s, more (up to the cap). */
-const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, min: 0.6, max: camPlay ? 1.25 : Math.min(devicePixelRatio, 1.5) };
+const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, min: quality.min, max: quality.max, quality: qualityName };
 window.__governor = governor;
 function govern(dt) {
   if (capture || dt <= 0 || dt > 0.5) return;
@@ -122,7 +132,7 @@ function govern(dt) {
   governor.low = governor.fps < 50 ? governor.low + dt : 0;
   governor.high = governor.fps > 58 ? governor.high + dt : 0;
   let r = governor.ratio;
-  if (governor.low > 1.5 && r <= governor.min && governor.grass > 0.4) { governor.grass = Math.max(0.4, governor.grass - 0.15); governor.thin?.(); governor.low = 0; }
+  if (governor.low > 1.5 && r <= governor.min && governor.grass > quality.floor) { governor.grass = Math.max(quality.floor, governor.grass - 0.1); governor.thin?.(); governor.low = 0; }
   if (governor.low > 1.5 && r > governor.min) { r = Math.max(governor.min, r - 0.15); governor.low = 0; }
   else if (governor.high > 4 && r < governor.max) { r = Math.min(governor.max, r + 0.1); governor.high = 0; }
   if (r !== governor.ratio) { governor.ratio = r; renderer.setPixelRatio(r); for (const fit of fitting) fit(); }
@@ -143,10 +153,24 @@ const world = await createWorld({ air, renderer, scene, say, turn });
 // (and the grass: the big instanced fields, so the governor can thin them when fewer pixels are not enough)
 const fields = [];
 scene.traverse((o) => { const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount > 100000) fields.push({ g, full: g.instanceCount }); });
-governor.grass = camPlay ? 0.75 : 1;
+governor.grass = capture ? 1 : quality.grass;
 const thin = () => { for (const f of fields) f.g.instanceCount = Math.round(f.full * governor.grass); };
 thin(); governor.thin = thin;
-if (camPlay) scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow.mapSize.x > 2048) { o.shadow.mapSize.set(2048, 2048); o.shadow.map?.dispose(); o.shadow.map = null; } });
+if (!capture) scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow.mapSize.x > quality.shadow) { o.shadow.mapSize.set(quality.shadow, quality.shadow); o.shadow.map?.dispose(); o.shadow.map = null; } });
+// (Q: the next quality, from a fresh load; F: the frame rate shown at the top right)
+addEventListener('keydown', (e) => {
+  if (!camPlay) return;   // (with keys, Q and F are the duel's and the strafe's)
+  if (e.code === 'KeyQ' && !e.repeat) { const ks = Object.keys(QUALITY), next = ks[(ks.indexOf(qualityName) + 1) % ks.length]; try { localStorage.setItem('magician.quality', next); } catch { /* private */ } const u = new URL(location.href); u.searchParams.delete('quality'); location.href = u.href; }
+  if (e.code === 'KeyF' && !e.repeat) fpsShown = !fpsShown;
+});
+let fpsShown = q.has('fps');
+{
+  const el = document.createElement('div'); el.style.cssText = 'position:fixed;right:2vh;top:6.5vh;z-index:9;padding:0.4vh 1vh;border-radius:0.6vh;background:rgba(8,10,20,0.7);color:#f3e4c0;font:1.4vh monospace;pointer-events:none;display:none';
+  document.body.appendChild(el);
+  let n = 0, t0 = performance.now(), worst = 0, last = t0;
+  const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 > 500) { el.textContent = `${Math.round((n * 1000) / (t - t0))} fps · worst ${Math.round(worst)} ms · ${qualityName.toUpperCase()} (Q) · ${governor.ratio.toFixed(2)}x · grass ${Math.round(governor.grass * 100)}%`; n = 0; t0 = t; worst = 0; } el.style.display = fpsShown ? '' : 'none'; requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 // ?marks: a burnt patch and a frozen one by the start, to see that the ground takes what magic will write to it
@@ -263,7 +287,7 @@ if (q.has('cam') && !capture) {
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
   window.__camHint = palm + 'fist drag: look' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
-  const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound';
+  const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound &middot; Q: quality &middot; F: frame rate';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
 window.__tune = tune;

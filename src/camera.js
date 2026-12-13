@@ -96,7 +96,8 @@ export function handsOf(list, sides = []) {
  *  its own pace however slow the tracking is. Falls back to the main thread (webcamSourceMain) if the worker fails. */
 export async function webcamSource() {
   if (new URLSearchParams(location.search).has('noworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return webcamSourceMain();
-  const worker = new Worker(new URL('mediapipe/track.worker.mjs', location.href).href, { type: 'module' });
+  const wu = new URL('mediapipe/track.worker.mjs', location.href); const tq = new URLSearchParams(location.search).get('track'); if (tq) wu.searchParams.set('track', tq);
+  const worker = new Worker(wu.href, { type: 'module' });
   const started = await new Promise((ok) => {
     const t = setTimeout(() => ok(false), 60000);
     worker.onmessage = (e) => { if (e.data.ready) { clearTimeout(t); ok(true); } else if (e.data.error) { console.warn('tracking worker:', e.data.error); clearTimeout(t); ok(false); } else if (e.data.warn) console.warn(e.data.warn); };
