@@ -1,0 +1,48 @@
+# MAGICIAN
+
+A first-person game of finding magic in a meadow, played with your hands and body in front of a webcam.
+You start knowing one spell, Cleave. The others are not found on pages: you come to them by playing with the world.
+Stir the pond until the water answers, fan a campfire's embers, sweep through dandelions, or hold a hand still over a
+wilted sprout.
+
+Built on **Small Magic v2.2.1 by Patch (MIT)**: its meadow, effects and destruction are used as they were released
+under MIT, with credit (see `LICENSE` and `LICENCE-NOTES.md`). Hand, body and head tracking come from Google's
+**MediaPipe** (Apache-2.0, `public/mediapipe/LICENSE` and `NOTICE`).
+
+## Run
+
+```
+npm install
+node build.mjs
+node tools/serve.mjs dist 5561
+```
+
+Open `http://127.0.0.1:5561/?sandbox&cam` in Edge or Chrome, allow the camera, and click once to begin.
+Without `cam` it plays with the keyboard and mouse.
+
+## Controls (webcam)
+
+| Do | What happens |
+| --- | --- |
+| Turn your head | The view turns with it and stays when you look back (a ratchet). Past about 25 degrees it keeps turning. K resets where your head rests. |
+| Move your shoulders in turn, as when walking | Walk forward, a step for each swing. |
+| Right index up, then pinch thumb and index and draw, then let go | Cleave along the line drawn. A fist before the pinch puts it away. |
+| Right index pointing (other spells) | Cast or pour the selected spell; open the hand to throw. |
+| Left palm swept sideways | Turn the spellbook's page. |
+| A hand on the pond, a campfire, dandelions or a sprout | Play with it, until you realise its magic. |
+| L / C | Show or hide the drawn hands / the webcam picture. |
+
+Keyboard and mouse still work: WASD, mouse to look, click to cast.
+
+## Tests
+
+```
+node --test tests/unit
+```
+
+## Credits
+
+- Small Magic v2.2.1, Patch, MIT: the base game (meadow, effects, physics, sound).
+- three.js, MIT. three-avbd, Steven Bobyn, MIT (`vendor/`).
+- MediaPipe Tasks Vision and its hand and pose models, Google, Apache-2.0 (`public/mediapipe/`).
+- Footsteps: Kenney's Impact Sounds, CC0 1.0.
