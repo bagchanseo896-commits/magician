@@ -15,7 +15,7 @@
 // the swings stop; its speed follows the smoothed rhythm, not each step. While a hand is busy with a gesture
 // (`busy` in step()) nothing counts.
 export const WALK = {
-  big: 0.4,         // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
+  big: 0.55,        // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
   each: 0.5,        // and each arm must have moved this part of that, the other way to the other arm, since the last
   slow: 1.6,        // s: the slow part (how they sit) that is taken away, so only the swinging is left
   within: 1.0,      // s: two steps this close together and they are walking

@@ -36,7 +36,7 @@ export const KNOBS = [
 /** What calibration sets from what it saw: the shoulders' largest swing from rest and the head's largest turn. */
 export function fitted({ swingPeak, headPeak, armPeak = 0 }) {
   const out = {};
-  if (armPeak > 0.1) out.big = Math.min(0.9, Math.max(0.2, armPeak * 0.5));
+  if (armPeak > 0.1) out.big = Math.min(0.9, Math.max(0.35, armPeak * 0.5));
   if (swingPeak > 0.01) out.swing = Math.min(0.08, Math.max(0.012, swingPeak * 0.4));
   if (headPeak > 0.05) out.gain = Math.min(8, Math.max(2, 1.2 / Math.max(0.05, headPeak - TUNING.dead)));
   return out;

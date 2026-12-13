@@ -21,6 +21,6 @@ test('a small head turn gets more view for it, a big one less', () => {
 
 test('MAGICIAN: calibration sets the big arm swing from the swing seen, within bounds', () => {
   assert.equal(fitted({ swingPeak: 0, headPeak: 0, armPeak: 1.2 }).big, 0.6);
-  assert.equal(fitted({ swingPeak: 0, headPeak: 0, armPeak: 0.25 }).big, 0.2, 'never under 0.2: small movements never walk');
+  assert.equal(fitted({ swingPeak: 0, headPeak: 0, armPeak: 0.25 }).big, 0.35, 'never under 0.35: small movements never walk');
   assert.equal(fitted({ swingPeak: 0, headPeak: 0, armPeak: 0.05 }).big, undefined, 'too little seen: left as it was');
 });
