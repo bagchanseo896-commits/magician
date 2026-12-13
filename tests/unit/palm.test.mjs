@@ -1,41 +1,45 @@
-// MAGICIAN: the left palm turns the view (from where it opened, faster further off, still near it), and a left pinch
-// flicked sideways turns the page, an open palm moved does not.
+// MAGICIAN: the left fist grabs the world and drags the view round (the world goes with the fist), gliding a little
+// after it opens; a left pinch or two fingers swept sideways turns the page, a fist moved does not.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 globalThis.location ??= new URL('http://localhost/');
-const { createHands, palmRate, PALM } = await import('../../src/hands.js');
+const { createHands, GRAB } = await import('../../src/hands.js');
 
 const DT = 1 / 30;
 const inp = () => ({ move: { x: 0, y: 0 }, look: { x: 0, y: 0 }, cast: false });
-const open = (x, y = 0.45) => ({ shape: 'open', palm: { x, y }, tip: { x, y: y - 0.08 } });
-const pinched = (x) => ({ shape: 'point', palm: { x, y: 0.5 }, tip: { x, y: 0.42 }, pinch: 0.1 });
+const hand = (shape, x, y = 0.45, more = {}) => ({ shape, palm: { x, y }, tip: { x, y: y - 0.08 }, ...more });
 const play = (h, frames) => { let turned = 0, flips = 0; for (const left of frames) { h.use({ name: 't', read: () => ({ left, right: null }) }); h.apply(inp(), DT); turned += h.palmLook; flips += h.flip; } return { turned, flips }; };
 const hold = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+const fresh = () => createHands({ camera: { fov: 70, aspect: 16 / 9 } });
 
-test('the rate: none near where it opened, growing further off, with the side', () => {
-  assert.equal(palmRate(PALM.dead * 0.9), 0);
-  assert.ok(palmRate(0.15) > palmRate(0.08) && palmRate(0.08) > 0);
-  assert.equal(palmRate(-0.15), -palmRate(0.15));
+test('a fist held still turns nothing; an open hand moved turns nothing', () => {
+  assert.ok(Math.abs(play(fresh(), hold(30, () => hand('fist', 0.3))).turned) < 1e-6);
+  assert.ok(Math.abs(play(fresh(), hold(30, (i) => hand('open', 0.3 + i * 0.01))).turned) < 1e-6);
 });
 
-test('palm held up and moved right turns the view right; held where it opened, it stays', () => {
-  const h = createHands({ camera: { fov: 70, aspect: 16 / 9 } });
-  const still = play(h, hold(30, () => open(0.3)));
-  assert.ok(Math.abs(still.turned) < 1e-6, 'held still: no turn');
-  const r = play(h, hold(30, () => open(0.45)));
-  assert.ok(r.turned > 0.5, `turned ${r.turned.toFixed(2)} rad in 1 s`);
-  const l = play(createHands({ camera: { fov: 70, aspect: 16 / 9 } }), [...hold(10, () => open(0.5)), ...hold(30, () => open(0.35))]);
-  assert.ok(l.turned < -0.5, 'and left');
+test('a fist dragged right turns the view left (the world follows the fist), about gain per view width', () => {
+  const r = play(fresh(), [...hold(5, () => hand('fist', 0.3)), ...hold(20, (i) => hand('fist', 0.3 + (i + 1) * 0.01))]);
+  assert.ok(r.turned < 0, `turned ${r.turned.toFixed(2)}`);
+  assert.ok(Math.abs(Math.abs(r.turned) - 0.2 * GRAB.gain) < 0.05, `${r.turned.toFixed(3)} for 0.2 of the view`);
+  const l = play(fresh(), [...hold(5, () => hand('fist', 0.5)), ...hold(20, (i) => hand('fist', 0.5 - (i + 1) * 0.01))]);
+  assert.ok(l.turned > 0, 'and the other way');
 });
 
-test('a palm low down (resting) does not steer', () => {
-  const h = createHands({ camera: { fov: 70, aspect: 16 / 9 } });
-  assert.ok(Math.abs(play(h, [...hold(10, () => open(0.3, 0.9)), ...hold(30, () => open(0.45, 0.9))]).turned) < 1e-6);
+test('let go while moving, the turn glides on a little and stops', () => {
+  const h = fresh();
+  play(h, [...hold(5, () => hand('fist', 0.3)), ...hold(10, (i) => hand('fist', 0.3 + (i + 1) * 0.015))]);
+  const after = play(h, hold(60, () => hand('open', 0.45)));
+  assert.ok(after.turned < -0.02 && after.turned > -1, `glided ${after.turned.toFixed(2)}`);
+  assert.equal(play(h, hold(5, () => hand('open', 0.45))).turned, 0, 'and stopped');
 });
 
-test('a left pinch flicked sideways turns the page; the open palm moved does not', () => {
-  const a = play(createHands({ camera: { fov: 70, aspect: 16 / 9 } }), hold(9, (i) => pinched(0.4 - i * 0.03)));
-  assert.equal(a.flips, 1, 'flicked left: one page on');
-  const b = play(createHands({ camera: { fov: 70, aspect: 16 / 9 } }), hold(9, (i) => open(0.4 - i * 0.03)));
-  assert.equal(b.flips, 0);
+test('a fist low down (resting) grabs nothing', () => {
+  assert.ok(Math.abs(play(fresh(), hold(30, (i) => hand('fist', 0.3 + i * 0.01, 0.92))).turned) < 1e-6);
+});
+
+test('a page: pinched or two fingers swept either way turns it; a fist dragged does not', () => {
+  assert.equal(play(fresh(), hold(9, (i) => hand('point', 0.4 - i * 0.02, 0.5, { pinch: 0.1 }))).flips, 1, 'pinch swept left: on');
+  assert.equal(play(fresh(), hold(9, (i) => hand('point', 0.3 + i * 0.02, 0.5, { pinch: 0.1 }))).flips, -1, 'pinch swept right: back');
+  assert.equal(play(fresh(), hold(9, (i) => hand('three', 0.4 - i * 0.02))).flips, 1, 'two fingers');
+  assert.equal(play(fresh(), hold(9, (i) => hand('fist', 0.4 - i * 0.03, 0.5, { pinch: 0.1 }))).flips, 0, 'a fist');
 });

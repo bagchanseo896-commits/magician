@@ -385,7 +385,7 @@ function tick(dt) {
       strideNow += (strideAim - strideNow) * Math.min(1, dt * 9);
       walker.strideTo = strideNow;
     } else { walker.strideTo = null; strideNow = strideAim = walker.stride; }
-    // (MAGICIAN: the left palm turns the view; the head only where it is turned on, in the tuning panel or ?head)
+    // (MAGICIAN: the left fist grabs and drags the view round; the head only where it is turned on, in the tuning panel or ?head)
     if (!(TUNING.headOn || q.has('head'))) { so.look.x = 0; so.look.y = 0; }
     if (!cleave?.locked && !window.__found?.teaching) { inp.look.x += so.look.x + (tune?.calibrating ? 0 : hands.palmLook); inp.look.y += so.look.y; }
     if (Math.hypot(inp.move.x, inp.move.y) < 0.05 && (so.move.x || so.move.y)) { inp.move.x = so.move.x; inp.move.y = so.move.y; }

@@ -10,7 +10,7 @@
 //    on how it feels can be matched to numbers.
 import { WALK, swingOf, armOf } from './walk.js';
 import { TUNING } from './steer.js';
-import { PINCH, PALM } from './hands.js';
+import { PINCH, GRAB, PAGE } from './hands.js';
 import { NATURE } from './nature.js';
 import { pinchOf } from './steer.js';
 
@@ -19,8 +19,10 @@ const KEY = 'magician.tune';
 export const KNOBS = [
   ['Shoulder swing for a step', WALK, 'swing', 0.01, 0.1, 0.002],
   ['Arm swing for a step', WALK, 'arm', 0.04, 0.4, 0.005],
-  ['Palm turn speed', PALM, 'rate', 3, 20, 0.5],
-  ['Palm still zone', PALM, 'dead', 0, 0.1, 0.005],
+  ['Fist drag: turn per view width', GRAB, 'gain', 1.5, 10, 0.1],
+  ['Fist drag direction (-1 world follows, 1 view follows)', GRAB, 'sign', -1, 1, 2],
+  ['Fist drag: glide after letting go (higher stops sooner)', GRAB, 'glide', 1, 12, 0.5],
+  ['Page sweep needed', PAGE, 'flick', 0.03, 0.2, 0.005],
   ['Head turns view (0 off, 1 on)', TUNING, 'headOn', 0, 1, 1],
   ['Head turn: view per head', TUNING, 'gain', 1.5, 8, 0.1],
   ['Head: still zone', TUNING, 'dead', 0, 0.08, 0.005],
@@ -62,7 +64,7 @@ export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
   panel.innerHTML = `<h3>TUNING</h3>
     <div class="m"><b>Shoulders</b><i id="mg-sw"><s></s><u></u><u></u></i></div>
     <div class="m"><b>Arms</b><i id="mg-ar"><s></s><u></u><u></u></i></div>
-    <div class="m"><b>Left palm</b><i id="mg-pl"><s></s></i></div>
+    <div class="m"><b>Left fist drag</b><i id="mg-pl"><s></s></i></div>
     <div class="m"><b>Head turn</b><i id="mg-hd"><s></s></i></div>
     <div class="m"><b>Pinch</b><i id="mg-pc"><s></s><u></u><u></u></i></div>
     <div class="m"><b>Seen</b><span id="mg-seen"></span></div>

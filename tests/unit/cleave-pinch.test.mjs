@@ -22,14 +22,15 @@ function rig(key = 'cleave') {
 
 test('index up: the brush comes out and waits (not drawing)', () => {
   const { h, run } = rig();
-  run(point(1.2), 20);
+  run(point(1.2), 40);
   assert.equal(h.stage, 'ready');
 });
 
 test('pinched it draws; let go it cuts', () => {
   const { h, run } = rig();
-  run(point(1.2), 20);
-  const d = run(point(0.1, 0.7, 0.45), 20);
+  run(point(1.2), 40);
+  run(point(0.1, 0.6, 0.45), 10);
+  let d; for (let k = 1; k <= 20; k++) d = run(point(0.1, 0.6 + k * 0.01, 0.45), 1);
   assert.equal(h.stage, 'draw'); assert.equal(d.inp.cast, true, 'the press is held while drawing');
   const c = run(point(1.2, 0.8, 0.45), 3);
   assert.ok(c.seen.includes('cut'), c.seen.join(','));
@@ -37,14 +38,14 @@ test('pinched it draws; let go it cuts', () => {
 
 test('a pinch shaking between the thresholds keeps drawing', () => {
   const { h, run } = rig();
-  run(point(1.2), 20); run(point(0.1), 10);
+  run(point(1.2), 40); run(point(0.1), 10);
   for (let k = 0; k < 30; k++) run(point(k % 2 ? 0.35 : 0.46), 1);
   assert.equal(h.stage, 'draw');
 });
 
 test('a fist before the pinch puts the brush away', () => {
   const { h, run } = rig();
-  run(point(1.2), 20);
+  run(point(1.2), 40);
   run(fist(), 20);
   assert.equal(h.stage, 'idle');
 });
@@ -57,6 +58,26 @@ test('a pinch already closed does not take the brush out', () => {
 
 test('no spell known: the hand does nothing', () => {
   const { h, run } = rig(null);
-  run(point(1.2), 20); run(point(0.1), 20);
+  run(point(1.2), 40); run(point(0.1), 20);
+  assert.equal(h.stage, 'idle');
+});
+
+test('MAGICIAN: an index passing by (held under 0.3 s) does not take the brush out', () => {
+  const { h, run } = rig();
+  run(point(1.2), 12); run(fist(), 10);
+  assert.equal(h.stage, 'idle');
+});
+
+test('MAGICIAN: pinched and let go without drawing a line: nothing is cut', () => {
+  const { h, run } = rig();
+  run(point(1.2), 40); run(point(0.1), 20);
+  const c = run(point(1.2), 5);
+  assert.ok(!c.seen.includes('cut'), c.seen.join(','));
+  assert.equal(h.stage, 'idle');
+});
+
+test('MAGICIAN: a right hand resting low does nothing', () => {
+  const { h, run } = rig();
+  run(point(1.2, 0.6, 0.85), 60);
   assert.equal(h.stage, 'idle');
 });
