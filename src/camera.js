@@ -34,7 +34,59 @@ export async function loadFace() {
   return vision.FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}face_landmarker.task`, delegate: 'GPU' }, runningMode: 'VIDEO', numFaces: 1 });
 }
 
+/** The hands and the body from the camera's numbers (mirrored, as seen), as the rest of the game takes them. */
+function handsOf(list) {
+  const hands = { left: null, right: null };
+  const seen = list.map((pts) => {
+    const m = pts.map(([x, y]) => ({ x: 1 - x, y }));
+    return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m };
+  });
+  // the one further right is the right hand (by place, not by MediaPipe's guess)
+  seen.sort((a, b) => a.palm.x - b.palm.x);
+  if (seen.length === 1) { if (seen[0].palm.x > 0.45) hands.right = seen[0]; else hands.left = seen[0]; }
+  else if (seen.length >= 2) { hands.left = seen[0]; hands.right = seen[seen.length - 1]; }
+  return hands;
+}
+
+/** MAGICIAN: the webcam with the tracking in a worker (public/mediapipe/track.worker.mjs). Each new picture of the
+ *  camera goes to the worker when it is free; the game reads whatever came back last and never waits, so it draws at
+ *  its own pace however slow the tracking is. Falls back to the main thread (webcamSourceMain) if the worker fails. */
 export async function webcamSource() {
+  if (new URLSearchParams(location.search).has('noworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return webcamSourceMain();
+  const worker = new Worker(new URL('mediapipe/track.worker.mjs', location.href).href, { type: 'module' });
+  const started = await new Promise((ok) => {
+    const t = setTimeout(() => ok(false), 60000);
+    worker.onmessage = (e) => { if (e.data.ready) { clearTimeout(t); ok(true); } else if (e.data.error) { console.warn('tracking worker:', e.data.error); clearTimeout(t); ok(false); } else if (e.data.warn) console.warn(e.data.warn); };
+    worker.onerror = (e) => { console.warn('tracking worker failed:', e.message); clearTimeout(t); ok(false); };
+  });
+  if (!started) { worker.terminate(); return webcamSourceMain(); }
+  const video = document.createElement('video');
+  video.playsInline = true; video.muted = true;
+  video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+  await video.play();
+  window.__book?.showCamera(video);
+  const track = window.__track = { mode: 'worker', results: 0, ms: 0 };
+  let hands = { left: null, right: null }, pose = null, head = null, busy = false, last = -1;
+  worker.onmessage = (e) => {
+    busy = false;
+    const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
+    hands = handsOf(d.hands ?? []);
+    if (d.pose !== undefined) { pose = d.pose ? d.pose.map(([x, y, z]) => ({ x: 1 - x, y, z })) : null; head = headOfPose(pose); }
+    track.results++; track.ms += ((d.ms ?? 0) - track.ms) * 0.1;
+  };
+  const send = async () => {
+    if (!busy && video.readyState >= 2 && video.currentTime !== last) {
+      last = video.currentTime; busy = true;
+      try { const bmp = await createImageBitmap(video); worker.postMessage({ bmp, t: performance.now() }, [bmp]); } catch { busy = false; }
+    }
+    if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else setTimeout(send, 16);
+  };
+  send();
+  return { name: 'mediapipe', read() { hands.head = head; hands.pose = pose; return hands; } };
+}
+
+/** The webcam with the tracking on the main thread, as it was (?noworker). */
+export async function webcamSourceMain() {
   const marker = await loadMarker();
   const body = await loadPose().catch((e) => { console.warn('no pose landmarker:', e); return null; });
   let head = null, pose = null, odd = false;
