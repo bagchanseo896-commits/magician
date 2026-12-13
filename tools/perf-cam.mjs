@@ -12,10 +12,10 @@ try {
   await p.waitForFunction(() => window.__hands?.source === 'mediapipe', null, { timeout: 120000 });
   await p.mouse.click(640, 360); await p.waitForTimeout(2000);
   const r = await p.evaluate(() => new Promise((done) => {
-    const ts = []; let n0 = window.__track?.results ?? 0; const t0 = performance.now();
+    const ts = []; let n0 = window.__track?.results ?? 0, p0 = window.__track?.poses ?? 0; const t0 = performance.now();
     const f = (t) => { ts.push(t); if (t - t0 < 12000) requestAnimationFrame(f); else {
       const d = ts.slice(1).map((t, i) => t - ts[i]).sort((a, b) => a - b);
-      done({ fps: +(1000 * (ts.length - 1) / (ts.at(-1) - ts[0])).toFixed(1), median: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), worst: +d.at(-1).toFixed(1), trackHz: window.__track ? +(((window.__track.results - n0) * 1000) / (performance.now() - t0)).toFixed(1) : null, mode: window.__track?.mode ?? 'main', trackMs: window.__track ? +window.__track.ms.toFixed(1) : null, ratio: window.__governor?.ratio, grass: window.__governor?.grass });
+      done({ fps: +(1000 * (ts.length - 1) / (ts.at(-1) - ts[0])).toFixed(1), median: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), worst: +d.at(-1).toFixed(1), trackHz: window.__track ? +(((window.__track.results - n0) * 1000) / (performance.now() - t0)).toFixed(1) : null, mode: window.__track?.mode ?? 'main', trackMs: window.__track ? +window.__track.ms.toFixed(1) : null, handMs: +(window.__track?.handMs ?? 0).toFixed(1), poseMs: +(window.__track?.poseMs ?? 0).toFixed(1), late: +(window.__track?.late ?? 0).toFixed(0), poseHz: window.__track ? +(((window.__track.poses ?? 0) - p0) / ((performance.now() - t0) / 1000)).toFixed(1) : null, ratio: window.__governor?.ratio, grass: window.__governor?.grass });
     } };
     requestAnimationFrame(f);
   }));

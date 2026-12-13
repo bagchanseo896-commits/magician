@@ -35,11 +35,14 @@ test('a quicker rhythm is faster, and the speed is smooth (no jump at a step)', 
   assert.ok(jump < 0.06, `largest change in a frame ${jump.toFixed(3)}`);
 });
 
-test('keeps walking between swings, and stops soon after they stop', () => {
-  const w = createShoulderWalk(); run(w, 3, march(0.5, 0.8));
-  assert.ok(w.walking);
-  assert.ok(run(w, 0.4, () => pose()).forward > 0.2, 'still going 0.4 s after');
-  assert.equal(run(w, 1.6, () => pose()).forward, 0, 'stopped by 2 s');
+test('starts on the first big swing, keeps on while swinging (even slowly), stops within a third of a second', () => {
+  const w = createShoulderWalk(); let first = null, dropped = false;
+  for (let t = 0; t < 6; t += DT) { const o = w.step(DT, march(0.5, 0.5)(t)); if (first == null && w.walking) first = t; else if (first != null && !w.walking) dropped = true; }
+  assert.ok(first != null && first < 0.6, `started at ${first?.toFixed(2)} s (a half swing at 0.5 a second is 1 s)`);
+  assert.ok(!dropped, 'never stopped between slow swings');
+  let stoppedAt = null; for (let t = 0; t < 1.5; t += DT) { w.step(DT, pose()); if (stoppedAt == null && !w.walking) stoppedAt = t; }
+  assert.ok(stoppedAt != null && stoppedAt < 0.35, `stopped ${stoppedAt?.toFixed(2)} s after the arms went still`);
+  assert.equal(run(w, 0.5, () => pose()).forward, 0);
 });
 
 test('small swings, one arm, both arms together, the shoulders: no walking', () => {

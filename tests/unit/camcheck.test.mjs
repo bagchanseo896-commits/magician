@@ -10,5 +10,6 @@ test('dark, then framing, then hands', () => {
   assert.match(advise({ handsSeen: 1, light: 0.5, pose: body(0.1, 0.9) }), /BACK A LITTLE/);
   assert.match(advise({ handsSeen: 1, light: 0.5, pose: body(0.65, 0.95) }), /MIDDLE/);
   assert.match(advise({ handsSeen: 0, light: 0.5, pose: body(0.35, 0.65) }), /HANDS/);
+  assert.match(advise({ handsSeen: 0.8, light: 0.5, pose: body(0.35, 0.65), battery: true }), /BATTERY/);
   assert.equal(advise({ handsSeen: 0.8, light: 0.5, pose: body(0.35, 0.65) }), '');
 });

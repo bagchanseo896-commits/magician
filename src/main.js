@@ -168,7 +168,7 @@ let fpsShown = q.has('fps');
   const el = document.createElement('div'); el.style.cssText = 'position:fixed;right:2vh;top:6.5vh;z-index:9;padding:0.4vh 1vh;border-radius:0.6vh;background:rgba(8,10,20,0.7);color:#f3e4c0;font:1.4vh monospace;pointer-events:none;display:none';
   document.body.appendChild(el);
   let n = 0, t0 = performance.now(), worst = 0, last = t0;
-  const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 > 500) { el.textContent = `${Math.round((n * 1000) / (t - t0))} fps · worst ${Math.round(worst)} ms · ${qualityName.toUpperCase()} (Q) · ${governor.ratio.toFixed(2)}x · grass ${Math.round(governor.grass * 100)}%`; n = 0; t0 = t; worst = 0; } el.style.display = fpsShown ? '' : 'none'; requestAnimationFrame(f); };
+  const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 > 500) { el.textContent = `${Math.round((n * 1000) / (t - t0))} fps · worst ${Math.round(worst)} ms · ${qualityName.toUpperCase()} (Q) · hands ${window.__track ? Math.round(window.__track.late ?? 0) + ' ms late' : '-'} · ${governor.ratio.toFixed(2)}x · grass ${Math.round(governor.grass * 100)}%`; n = 0; t0 = t; worst = 0; } el.style.display = fpsShown ? '' : 'none'; requestAnimationFrame(f); };
   requestAnimationFrame(f);
 }
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);

@@ -4,6 +4,7 @@
 //   public/mediapipe/vision_bundle.mjs and public/mediapipe/wasm/*   from the npm package @mediapipe/tasks-vision (Apache-2.0)
 //   public/mediapipe/hand_landmarker.task                             Google's hand landmarker model (Apache-2.0)
 // Opened with ?cam. The picture is mirrored, so the hand on the right of the view is the player's right hand.
+import { handSmoother } from './filter.js';
 import { shapeOf } from './hands.js';
 import { headOfPose } from './walk.js';
 
@@ -62,6 +63,7 @@ async function openCamera() {
  *  mirrored or not) is learnt, from the frames where both hands are seen apart: there place is sure. `?swaphands`
  *  turns it round by hand. Pure but for that memory, which is kept here. */
 // (?posesmall: the body from a quarter-size copy, as before: cheaper, worse for a player sat back)
+const HSIZE = Number(new URLSearchParams(globalThis.location?.search ?? '').get('hsize')) || 0;
 const POSE_SMALL = new URLSearchParams(globalThis.location?.search ?? '').has('posesmall');
 export const SIDES = { votes: 0, swap: new URLSearchParams(globalThis.location?.search ?? '').has('swaphands') };
 export function handsOf(list, sides = []) {
@@ -91,48 +93,80 @@ export function handsOf(list, sides = []) {
   return hands;
 }
 
+/** MAGICIAN: the hands as the game reads them each frame, smoothed and carried on between pictures (filter.js): the
+ *  points from the picture taken at `stamp` (ms), read at `now` (ms). Each side keeps its own filter, started afresh
+ *  when that hand comes back. The shape is the picture's own. */
+function smoothed() {
+  const sm = { left: handSmoother(), right: handSmoother() }, had = { left: false, right: false };
+  return (raw, stamp, now) => {
+    const out = { left: null, right: null };
+    for (const k of ['left', 'right']) {
+      const h = raw[k];
+      if (!h?.pts) { if (had[k]) sm[k].reset(); had[k] = false; out[k] = h ?? null; continue; }
+      if (!had[k]) sm[k].reset();
+      had[k] = true; sm[k].feed(h.pts, stamp / 1000);
+      const m = sm[k].read(now / 1000);
+      out[k] = { ...h, palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m };
+    }
+    return out;
+  };
+}
+
 /** MAGICIAN: the webcam with the tracking in a worker (public/mediapipe/track.worker.mjs). Each new picture of the
  *  camera goes to the worker when it is free; the game reads whatever came back last and never waits, so it draws at
  *  its own pace however slow the tracking is. Falls back to the main thread (webcamSourceMain) if the worker fails. */
 export async function webcamSource() {
   if (new URLSearchParams(location.search).has('noworker') || typeof Worker === 'undefined' || typeof createImageBitmap === 'undefined') return webcamSourceMain();
-  const wu = new URL('mediapipe/track.worker.mjs', location.href); const tq = new URLSearchParams(location.search).get('track'); if (tq) wu.searchParams.set('track', tq);
-  const worker = new Worker(wu.href, { type: 'module' });
-  const started = await new Promise((ok) => {
+  // (two workers, side by side: the hands, and the body (see track.worker.mjs))
+  const make = (role) => { const u = new URL('mediapipe/track.worker.mjs', location.href); u.searchParams.set('role', role); const tq = new URLSearchParams(location.search).get('track'); if (tq) u.searchParams.set('track', tq); return new Worker(u.href, { type: 'module' }); };
+  const ready = (w) => new Promise((ok) => {
     const t = setTimeout(() => ok(false), 60000);
-    worker.onmessage = (e) => { if (e.data.ready) { clearTimeout(t); ok(true); } else if (e.data.error) { console.warn('tracking worker:', e.data.error); clearTimeout(t); ok(false); } else if (e.data.warn) console.warn(e.data.warn); };
-    worker.onerror = (e) => { console.warn('tracking worker failed:', e.message); clearTimeout(t); ok(false); };
+    w.onmessage = (e) => { if (e.data.ready) { clearTimeout(t); ok(true); } else if (e.data.error) { console.warn('tracking worker:', e.data.error); clearTimeout(t); ok(false); } else if (e.data.warn) console.warn(e.data.warn); };
+    w.onerror = (e) => { console.warn('tracking worker failed:', e.message); clearTimeout(t); ok(false); };
   });
-  if (!started) { worker.terminate(); return webcamSourceMain(); }
+  const handW = make('hand'), poseW = make('pose');
+  const [hOk, pOk] = await Promise.all([ready(handW), ready(poseW)]);
+  if (!hOk) { handW.terminate(); poseW.terminate(); return webcamSourceMain(); }
+  if (!pOk) { console.warn('no pose landmarker: walking by the arms is off'); poseW.terminate(); }
   const video = document.createElement('video');
   video.playsInline = true; video.muted = true;
   video.srcObject = await openCamera();
   await video.play();
   window.__book?.showCamera(video); window.__camVideo = video;
-  const track = window.__track = { mode: 'worker', results: 0, ms: 0 };
-  let hands = { left: null, right: null }, pose = null, head = null, busy = false, last = -1, odd = false;
-  worker.onmessage = (e) => {
-    busy = false;
+  const track = window.__track = { mode: 'worker', results: 0, ms: 0, poses: 0, pose: pOk };
+  let hands = { left: null, right: null }, pose = null, head = null, handBusy = false, poseBusy = !pOk, last = -1, stamp = 0;
+  const smooth = smoothed(), raw = new URLSearchParams(location.search).has('rawhands');
+  const ease = (k, v, a = 0.1) => { track[k] = (track[k] ?? v) + (v - (track[k] ?? v)) * a; };
+  handW.onmessage = (e) => {
+    handBusy = false;
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
-    hands = handsOf(d.hands ?? [], d.sides ?? []);
-    if (d.pose !== undefined) { pose = d.pose ? d.pose.map(([x, y, z, v]) => ({ x: 1 - x, y, z, v })) : null; head = headOfPose(pose); }
-    track.results++; track.ms += ((d.ms ?? 0) - track.ms) * 0.1;
+    hands = handsOf(d.hands ?? [], d.sides ?? []); stamp = d.t ?? performance.now();
+    // (how old a picture's hands are when they come back: taken, sent, found)
+    ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
   };
+  if (pOk) poseW.onmessage = (e) => {
+    poseBusy = false;
+    const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
+    pose = d.pose ? d.pose.map(([x, y, z, v]) => ({ x: 1 - x, y, z, v })) : null; head = headOfPose(pose);
+    ease('poseMs', d.ms ?? 0); ease('poseLate', performance.now() - (d.t ?? performance.now())); track.poses++;
+  };
+  // each new picture to whichever worker is free (a busy one skips it: nothing waits in a queue)
   const send = async () => {
-    if (!busy && video.readyState >= 2 && video.currentTime !== last) {
-      last = video.currentTime; busy = true;
+    if ((!handBusy || !poseBusy) && video.readyState >= 2 && video.currentTime !== last) {
+      last = video.currentTime;
+      const t = performance.now(), toHand = !handBusy, toPose = !poseBusy;
+      if (toHand) handBusy = true; if (toPose) poseBusy = true;
       try {
-        // (the hands from the picture as it is; the body every other picture, from the same picture)
-        odd = !odd;
-        const bmp = await createImageBitmap(video);
-        const small = odd && POSE_SMALL ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'medium' }) : null;
-        worker.postMessage({ bmp, small: small ?? odd, t: performance.now() }, small ? [bmp, small] : [bmp]);
-      } catch { busy = false; }
+        if (toHand) { const bmp = HSIZE ? await createImageBitmap(video, { resizeWidth: HSIZE, resizeHeight: Math.round(HSIZE * 0.75), resizeQuality: 'medium' }) : await createImageBitmap(video); handW.postMessage({ bmp, t }, [bmp]); }
+      } catch { handBusy = false; }
+      try {
+        if (toPose) { const bmp = POSE_SMALL ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'medium' }) : await createImageBitmap(video); poseW.postMessage({ bmp, t }, [bmp]); }
+      } catch { poseBusy = false; }
     }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else setTimeout(send, 16);
   };
   send();
-  return { name: 'mediapipe', read() { hands.head = head; hands.pose = pose; return hands; } };
+  return { name: 'mediapipe', read() { const f = raw ? { ...hands } : smooth(hands, stamp, performance.now()); f.head = head; f.pose = pose; return f; } };
 }
 
 /** The webcam with the tracking on the main thread, as it was (?noworker). */
