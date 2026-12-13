@@ -66,7 +66,7 @@ export async function webcamSource() {
   await video.play();
   window.__book?.showCamera(video);
   const track = window.__track = { mode: 'worker', results: 0, ms: 0 };
-  let hands = { left: null, right: null }, pose = null, head = null, busy = false, last = -1;
+  let hands = { left: null, right: null }, pose = null, head = null, busy = false, last = -1, odd = false;
   worker.onmessage = (e) => {
     busy = false;
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
@@ -77,7 +77,13 @@ export async function webcamSource() {
   const send = async () => {
     if (!busy && video.readyState >= 2 && video.currentTime !== last) {
       last = video.currentTime; busy = true;
-      try { const bmp = await createImageBitmap(video); worker.postMessage({ bmp, t: performance.now() }, [bmp]); } catch { busy = false; }
+      try {
+        // (the hands from the picture as it is; the body, every other picture, from a quarter-size copy: enough for shoulders and head)
+        odd = !odd;
+        const bmp = await createImageBitmap(video);
+        const small = odd ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'low' }) : null;
+        worker.postMessage({ bmp, small, t: performance.now() }, small ? [bmp, small] : [bmp]);
+      } catch { busy = false; }
     }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else setTimeout(send, 16);
   };

@@ -16,17 +16,17 @@ async function init() {
   postMessage({ ready: true, pose: Boolean(body) });
 }
 onmessage = (e) => {
-  const { bmp, t } = e.data;
-  if (!hand) { bmp?.close(); return; }
+  const { bmp, small, t } = e.data;
+  if (!hand) { bmp?.close(); small?.close(); return; }
   const t0 = performance.now();
   try {
     const res = hand.detectForVideo(bmp, t);
     const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y]));
-    // (the body every other picture: the shoulders and the head turn slowly next to the hands)
-    odd = !odd; let pose;
-    if (body && odd) { const pr = body.detectForVideo(bmp, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z]) : null; }
+    // (the body every other picture, from a small copy: the shoulders and the head turn slowly next to the hands)
+    let pose;
+    if (body && small) { const pr = body.detectForVideo(small, t + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => [p.x, p.y, p.z]) : null; }
     postMessage({ hands, pose, ms: performance.now() - t0 });
   } catch (err) { postMessage({ error: String(err?.message ?? err) }); }
-  finally { bmp.close(); }
+  finally { bmp.close(); small?.close(); }
 };
 init().catch((e) => postMessage({ error: `init: ${e?.message ?? e}` }));

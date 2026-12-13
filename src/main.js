@@ -85,7 +85,10 @@ addEventListener('error', failed);
 addEventListener('unhandledrejection', failed);
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(capture ? 1 : Math.min(devicePixelRatio, 1.5));
+// (MAGICIAN: with the webcam, tracking shares the GPU, so the picture starts at 1 pixel per CSS pixel and the
+//  governor below moves it between 0.6 and 1.25 to keep the frame rate up)
+const camPlay = q.has('cam') && !capture;
+renderer.setPixelRatio(capture ? 1 : camPlay ? 1 : Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.autoClear = false;
 // A browser with its hardware acceleration off draws on the processor: a frame takes seconds, and loading minutes.
@@ -105,6 +108,20 @@ document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
 const fitting = [];
 let fitW = 0, fitH = 0;
+/** MAGICIAN: the frame-rate governor. Under 50 fps for 1.5 s, fewer pixels; over 58 for 4 s, more (up to the cap). */
+const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, min: 0.6, max: camPlay ? 1.25 : Math.min(devicePixelRatio, 1.5) };
+window.__governor = governor;
+function govern(dt) {
+  if (capture || dt <= 0 || dt > 0.5) return;
+  governor.fps += (1 / dt - governor.fps) * Math.min(1, dt * 2);
+  governor.low = governor.fps < 50 ? governor.low + dt : 0;
+  governor.high = governor.fps > 58 ? governor.high + dt : 0;
+  let r = governor.ratio;
+  if (governor.low > 1.5 && r <= governor.min && governor.grass > 0.4) { governor.grass = Math.max(0.4, governor.grass - 0.15); governor.thin?.(); governor.low = 0; }
+  if (governor.low > 1.5 && r > governor.min) { r = Math.max(governor.min, r - 0.15); governor.low = 0; }
+  else if (governor.high > 4 && r < governor.max) { r = Math.min(governor.max, r + 0.1); governor.high = 0; }
+  if (r !== governor.ratio) { governor.ratio = r; renderer.setPixelRatio(r); for (const fit of fitting) fit(); }
+}
 function fitView() {
   fitW = innerWidth; fitH = innerHeight;
   const now = renderer.getSize(new THREE.Vector2());
@@ -117,6 +134,14 @@ const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
 const world = await createWorld({ air, renderer, scene, say, turn });
+// (MAGICIAN: with the webcam, the sun's shadow is drawn at half the size, a quarter of the work)
+// (and the grass: the big instanced fields, so the governor can thin them when fewer pixels are not enough)
+const fields = [];
+scene.traverse((o) => { const g = o.geometry; if (g?.isInstancedBufferGeometry && g.instanceCount > 100000) fields.push({ g, full: g.instanceCount }); });
+governor.grass = camPlay ? 0.75 : 1;
+const thin = () => { for (const f of fields) f.g.instanceCount = Math.round(f.full * governor.grass); };
+thin(); governor.thin = thin;
+if (camPlay) scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow.mapSize.x > 2048) { o.shadow.mapSize.set(2048, 2048); o.shadow.map?.dispose(); o.shadow.map = null; } });
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
 fitting.push(() => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 // ?marks: a burnt patch and a frozen one by the start, to see that the ground takes what magic will write to it
@@ -310,6 +335,7 @@ function gustOn(dt, inp) {
   hop.since = hop.t > 0 ? 0 : hop.since + dt;
 }
 function tick(dt) {
+  govern(dt);
   dt = Math.min(dt, 1 / 20);
   // (a blast all but stops time for the instant it lands)
   // (and the spell of time stops it, and winds it back)
