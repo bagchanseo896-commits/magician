@@ -67,7 +67,7 @@ let mark = performance.now();
 const lap = (name) => { const now = performance.now(); timings[name] = Math.round(now - mark); mark = now; };
 const loading = document.getElementById('loading');
 // The cover is over everything while the meadow is made, and until they begin.
-const title = document.getElementById('title'), bar = document.getElementById('sigil');
+const title = document.getElementById('title'), bar = document.getElementById('bar');
 if (capture) title?.remove();
 let shown = true, loaded = false, told = 0.02, begun = capture, paused = false;
 // (the title, where the game is a duel: the meadow is alive behind the menu, and seen from an eye that goes slowly by)
@@ -673,7 +673,7 @@ if (!capture) {
     }),
     credits: () => ({
       title: 'Credits',
-      text: '<p><b>Small Magic</b> is made by blendi, with Patch.</p><p>Music: "Achaidh Cheide", "Enchanted Valley" and "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com), licensed Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p><p>The meadow, the staff, the spells and their circles are made in code. The medallions and the frame of a life are painted with image models.</p><p>The wizard and his moves are from Mixamo. The recordings are from the Sonniss GDC Game Audio Bundles.</p><p>Built on three.js, and on three-avbd by Steven Bobyn for what breaks.</p>',
+      text: '<p><b>MAGICIAN</b> is built on <b>Small Magic</b> v2.2.1 (MIT), made by blendi, with Patch. Hand, body and head tracking: Google MediaPipe (Apache-2.0).</p><p>Music: "Achaidh Cheide", "Enchanted Valley" and "Evening Fall (Harp)" by Kevin MacLeod (incompetech.com), licensed Creative Commons: By Attribution 4.0, creativecommons.org/licenses/by/4.0</p><p>The meadow, the staff, the spells and their circles are made in code. The medallions and the frame of a life are painted with image models.</p><p>The wizard and his moves are from Mixamo. The recordings are from the Sonniss GDC Game Audio Bundles.</p><p>Built on three.js, and on three-avbd by Steven Bobyn for what breaks.</p>',
       lines: [BACK],
     }),
   };
@@ -694,7 +694,7 @@ if (!capture) {
     toTitle('main');
   };
   const menu = !testing ? createMenu({
-    root: lobby, name: '<span class="logo" role="img" aria-label="Small Magic"></span>', under: duel ? 'a duel of wizards' : 'a meadow, and eight spells', pages,
+    root: lobby, name: '<span class="logo">MAGICIAN</span>', under: duel ? 'a duel of wizards' : 'a meadow, and eight spells', pages,
     hear: (what, l) => { if (l?.do !== 'menus') sound?.cue('menu', { set: SET.menu, what: what === 'choose' && ['practise', 'friend', 'quick', 'sandbox'].includes(l?.do) ? 'start' : what }); },
     act: (l) => {
       const act = l.do;
@@ -821,8 +821,22 @@ if (!capture) {
   // ready: the bar is full, and they are asked to begin
   ready = true;
   bar?.style.setProperty('--p', 1);
+  setTimeout(() => bar?.classList.add('done'), 900);
   loading?.remove();
   if (begin) begin.hidden = titleOn;
+  // (MAGICIAN: with the webcam, a hand raised and held open for a moment begins, as a click does; the camera icon says
+  //  the webcam is what is asked for)
+  if (q.has('cam') && !titleOn && !testing && begin) {
+    const camhint = document.getElementById('camhint'); if (camhint) camhint.hidden = false;
+    let held = 0;
+    const watch = setInterval(() => {
+      if (begun) { clearInterval(watch); return; }
+      const f = hands?.peek?.(); const h = f?.right ?? f?.left;
+      held = h && h.palm.y < 0.62 && h.shape !== 'fist' ? held + 1 : 0;
+      begin.style.opacity = held ? String(Math.min(1, 0.6 + held * 0.08)) : '';
+      if (held >= 6) { clearInterval(watch); start(false); }
+    }, 100);
+  } else if (begin && !titleOn) begin.textContent = 'Click to begin';
   // (a duel: the cover goes, and there is the meadow with the menu over it)
   if (titleOn) { title.classList.add('gone'); setTimeout(() => { title.hidden = true; }, 1400); toTitle('main'); }
   if (testing) start(false);

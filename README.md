@@ -1,5 +1,7 @@
 # MAGICIAN
 
+![MAGICIAN](art/key-art.jpg)
+
 A first-person game of finding magic in a meadow, played with your hands and body in front of a webcam.
 You start knowing one spell, Cleave. The others are not found on pages: you come to them by playing with the world.
 Stir the pond until the water answers, fan a campfire's embers, sweep through dandelions, or hold a hand still over a
@@ -46,3 +48,9 @@ node --test tests/unit
 - three.js, MIT. three-avbd, Steven Bobyn, MIT (`vendor/`).
 - MediaPipe Tasks Vision and its hand and pose models, Google, Apache-2.0 (`public/mediapipe/`).
 - Footsteps: Kenney's Impact Sounds, CC0 1.0.
+
+## Art
+
+All images are rendered by the game itself (`tools/key-art.mjs`, `tools/title-look.mjs`): `art/key-art.jpg`
+(1920x1080), `art/og.jpg` (1200x630, also `public/og.jpg`), `public/icon-512.png`, `public/favicon-64.png` and
+`favicon-32.png`, `public/ui/art.jpg` (behind the title), `art/title.png` and `art/play.png` (screenshots).

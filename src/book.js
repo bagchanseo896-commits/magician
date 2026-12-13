@@ -14,15 +14,18 @@ const CSS = `
 #wm-book .flip { transform-origin: 50% 50%; transform-box: fill-box; }
 #wm-book .flip.go { animation: wm-turn 0.55s cubic-bezier(.4,.1,.2,1) both; }
 @keyframes wm-turn { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.02) skewY(-6deg); } 100% { transform: scaleX(-1); opacity: 0; } }
-#wm-name { position: absolute; left: 2.2vw; bottom: 3vh; width: 15vw; min-width: 150px; max-width: 240px; text-align: center; color: rgba(236,228,212,0.75); letter-spacing: 0.35em; font-size: 12px; text-transform: uppercase; }
+#wm-name { position: absolute; left: 2.2vw; bottom: 3vh; width: 15vw; min-width: 150px; max-width: 240px; text-align: center; color: #f0d89c; letter-spacing: 0.38em; font-size: 12px; text-transform: uppercase; padding-top: 7px; text-shadow: 0 1px 8px rgba(8,10,20,0.8);
+  background: linear-gradient(90deg, rgba(240,216,156,0), rgba(240,216,156,0.75), rgba(240,216,156,0)) top / 100% 1px no-repeat; }
 #wm-ring { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
 #wm-walk { position: absolute; left: 50%; bottom: 4.5vh; width: 64px; height: 64px; margin-left: -32px; opacity: 0; transition: opacity 0.35s ease; }
 #wm-banner { position: absolute; left: 50%; width: 420px; margin-left: -210px; top: 9vh; padding: 14px 0 8px; border-radius: 24px; background: radial-gradient(ellipse at center, rgba(12,10,16,0.42), rgba(12,10,16,0) 72%); text-align: center; color: #f1e8d4; opacity: 0; transition: opacity 0.9s ease; text-shadow: 0 2px 18px rgba(0,0,0,0.55); }
 #wm-banner.on { opacity: 1; }
-#wm-banner .k { font-size: 22px; letter-spacing: 0.45em; color: rgba(241,232,212,0.95); }
-#wm-banner .n { font-size: 46px; letter-spacing: 0.32em; margin: 6px 0 10px; text-transform: uppercase; }
+#wm-banner .k { font-size: 15px; letter-spacing: 0.5em; color: rgba(243,228,192,0.85); text-transform: uppercase; }
+#wm-banner .n { font-size: 46px; letter-spacing: 0.24em; margin: 6px 0 12px; padding-bottom: 12px; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6dc 0%, #f0d89c 50%, #c9a25a 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  border-image: linear-gradient(90deg, rgba(240,216,156,0), rgba(240,216,156,0.8), rgba(240,216,156,0)) 0 0 1 0 / 0 0 1px 0; border-bottom: 1px solid; }
 #wm-banner .h { font-family: "Noto Serif KR", "Nanum Myeongjo", Batang, serif; font-size: 15px; letter-spacing: 0.08em; color: rgba(241,232,212,0.85); }
-#wm-cam { position: absolute; display: none; right: 1.6vw; bottom: 2.4vh; width: 16vw; min-width: 160px; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; border: 1px solid rgba(236,228,212,0.22); opacity: 0.8; display: none; transform: scaleX(-1); background: rgba(0,0,0,0.35); }
+#wm-cam { position: absolute; display: none; right: 1.6vw; bottom: 2.4vh; width: 16vw; min-width: 160px; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; border: 1px solid rgba(240,216,156,0.35); opacity: 0.8; display: none; transform: scaleX(-1); background: rgba(0,0,0,0.35); }
 #wm-cam video { width: 100%; height: 100%; object-fit: cover; }
 `;
 

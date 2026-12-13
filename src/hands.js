@@ -55,6 +55,8 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
     /** a page turned this frame: 1 on, -1 back, 0 none */
     flip: 0,
     use(source) { src = source; source.init?.(); },
+    /** what the source sees now, without playing it (the title waits for a raised hand with it) */
+    peek() { return src?.read?.(0) ?? null; },
     apply(inp, dt) {
       api.flip = 0;
       if (!src) return;
