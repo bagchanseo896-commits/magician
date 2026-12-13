@@ -13,6 +13,12 @@ async function init() {
   });
   body = await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: 'GPU' }, runningMode: 'VIDEO', numPoses: 1 })
     .catch((e) => { postMessage({ warn: `no pose landmarker: ${e?.message ?? e}` }); return null; });
+  // (each model run once or twice on blank pictures of the sizes it will get, so its first real run, which is slow while
+  //  the GPU makes what it needs, happens while the game is loading and not in the first seconds of play)
+  try {
+    for (const [w, h] of [[640, 480], [640, 480]]) { const c = new OffscreenCanvas(w, h); c.getContext('2d').fillRect(0, 0, w, h); const b = c.transferToImageBitmap(); hand.detectForVideo(b, performance.now()); b.close(); }
+    if (body) for (let i = 0; i < 2; i++) { const c = new OffscreenCanvas(320, 240); c.getContext('2d').fillRect(0, 0, 320, 240); const b = c.transferToImageBitmap(); body.detectForVideo(b, performance.now() + i); b.close(); }
+  } catch (e) { postMessage({ warn: `warm-up: ${e?.message ?? e}` }); }
   postMessage({ ready: true, pose: Boolean(body) });
 }
 onmessage = (e) => {

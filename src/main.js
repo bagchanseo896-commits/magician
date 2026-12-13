@@ -47,6 +47,7 @@ import { createTrials } from './trials.js';
 import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
 import { createTune } from './tune.js';
+import { createIntro } from './intro.js';
 import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
@@ -113,6 +114,7 @@ const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, mi
 window.__governor = governor;
 function govern(dt) {
   if (capture || dt <= 0 || dt > 0.5) return;
+  governor.age = (governor.age ?? 0) + dt; if (governor.age < 3) return;
   governor.fps += (1 / dt - governor.fps) * Math.min(1, dt * 2);
   governor.low = governor.fps < 50 ? governor.low + dt : 0;
   governor.high = governor.fps > 58 ? governor.high + dt : 0;
@@ -155,7 +157,8 @@ const staff = q.has('nostaff') ? null : createStaff({ air, atlas: world.atlas })
 if (staff) { staff.resize(innerWidth / innerHeight); fitting.push(() => staff.resize(innerWidth / innerHeight)); }
 // Wizards: the figure every player is seen as. One is your own, seen only when the view is from behind him (V);
 // the other stands for another player, and for now goes through what a player does by himself, a few paces along the way.
-const wizards = q.has('nowizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
+// (MAGICIAN: first person, and the wizard's figure is not in this repo (MISSING_ASSETS.md): asked for only with ?wizard)
+const wizards = q.has('nowizard') || !q.has('wizard') ? null : await loadWizard({ air, world, scene }).catch((e) => { console.warn('no wizard:', e?.message ?? e); return null; });
 // (no wizard in this copy: then there is no duel, and it is the sandbox whole, with its spells and its buildings)
 if (duelling && !wizards) {
   duelling = false;
@@ -240,7 +243,22 @@ window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
 // MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
 // the tuning panel (T), and a line of numbers in the console every 10 s
-const tune = hands && q.has('cam') ? createTune({ hands, steer, shoulders }) : null;
+const intro = hands && q.has('cam') && !capture ? createIntro({ hands }) : null;
+window.__intro = intro;
+const tune = hands && q.has('cam') ? createTune({ hands, steer, shoulders, onDone: () => { intro?.first(); const h = document.getElementById('hint'); if (h) { h.classList.remove('faded'); setTimeout(() => h.classList.add('faded'), 14000); } } }) : null;
+// (MAGICIAN: with the webcam, the line of controls along the bottom and the pause screen speak of hands, with small
+//  drawings, not of keys and a mouse)
+if (q.has('cam') && !capture) {
+  const I = (d) => '<svg viewBox="-12 -12 24 24" style="width:2.2vh;height:2.2vh;vertical-align:-0.5vh;margin-right:0.6vh" fill="none" stroke="#f0d89c" stroke-width="1.6" stroke-linecap="round">' + d + '</svg>';
+  const palm = I('<path d="M-6 4 Q-6 10 0 10 Q6 10 6 4 Z M-5 4 V-6 M-2 4 V-9 M1 4 V-9 M4 4 V-6"/><path d="M-11 -10 Q0 -14 11 -10"/>');
+  const arms = I('<circle cx="0" cy="-8" r="3"/><path d="M-6 -3 H6 M-6 -3 L-9 6 M6 -3 L9 4 M-3 -3 L-3 10 M3 -3 L3 10"/>');
+  const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
+  const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
+  const sep = ' &middot; ';
+  window.__camHint = palm + 'turn' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound';
+}
+addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
 window.__tune = tune;
 addEventListener('keydown', (e) => { if (!tune) return; if (e.code === 'KeyT') tune.toggle(); if (e.code === 'KeyB') tune.calibrate(); });   // K: the head's rest learnt again
 const ring = (r, a) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.82, r, 48), new THREE.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, opacity: a, depthWrite: false, depthTest: false, toneMapped: false, side: THREE.DoubleSide })   /* (seen through the grass) */); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 50; scene.add(m); return m; };
@@ -564,6 +582,7 @@ fitView();
 loaded = true;
 run();
 const hint = document.getElementById('hint');
+if (hint && window.__camHint) { hint.innerHTML = window.__camHint; hint.style.display = ''; }
 if (capture) hint?.remove();
 if (sound && capture) await sound.ready;
 if (!capture) {

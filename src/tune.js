@@ -38,7 +38,7 @@ export function fitted({ swingPeak, headPeak, armPeak = 0 }) {
   return out;
 }
 
-export function createTune({ hands, steer, shoulders }) {
+export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
   // ---- kept settings ----
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(KNOBS.map(([, o, f]) => [f, o[f]])))); } catch { /* private mode */ } };
   try { const kept = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (kept) for (const [, o, f] of KNOBS) if (typeof kept[f] === 'number') o[f] = kept[f]; } catch { /* none */ }
@@ -122,7 +122,7 @@ export function createTune({ hands, steer, shoulders }) {
             if (got.gain) TUNING.gain = got.gain;
             if (got.arm) WALK.arm = got.arm;
             console.info('[magician] calibrated:', JSON.stringify({ swingPeak: +c.swingPeak.toFixed(3), armPeak: +c.armPeak.toFixed(3), headPeak: +c.headPeak.toFixed(3), ...got }));
-            save(); showValues(); c = null; cal.style.opacity = '0';
+            save(); showValues(); c = null; cal.style.opacity = '0'; onDone();
           }
         }
       }

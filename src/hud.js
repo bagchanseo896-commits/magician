@@ -75,8 +75,8 @@ export function spellBar(box, spells, art = 'ui/') {
     img.alt = ''; img.draggable = false; img.decoding = 'async';
     img.addEventListener('load', () => it.classList.add('painted'));
     img.addEventListener('error', () => img.remove());
-    img.src = `${art}${i + 1}.webp`;
-    it.appendChild(img);
+    // (MAGICIAN: only the nine painted ones are asked for; Water, the tenth, is the drawn emblem)
+    if (i < 9) { img.src = `${art}${i + 1}.webp`; it.appendChild(img); }
     const key = document.createElement('i'); key.textContent = i + 1; it.appendChild(key);
     row.appendChild(it);
     return it;

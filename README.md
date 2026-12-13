@@ -54,7 +54,7 @@ node --test tests/unit
 
 All images are rendered by the game itself (`tools/key-art.mjs`, `tools/title-look.mjs`): `art/key-art.jpg`
 (1920x1080), `art/og.jpg` (1200x630, also `public/og.jpg`), `public/icon-512.png`, `public/favicon-64.png` and
-`favicon-32.png`, `public/ui/art.jpg` (behind the title), `art/title.png`, `art/play.png`, `art/calibrate.png` and `art/tune.png` (screenshots, with the browser's fake camera).
+`favicon-32.png`, `public/ui/art.jpg` (behind the title), `art/title.png`, `art/play.png`, `art/calibrate.png`, `art/tune.png` and `art/intro-1.png` to `intro-3.png` (screenshots, with the browser's fake camera).
 
 ## Fitting it to you (webcam)
 
@@ -64,3 +64,6 @@ turned on, how far the view turns for it). B runs it again. T opens the tuning p
 shoulder and arm step, palm turn speed and still zone, head turn (on/off, gain, still zone), pinch and the sprout's
 "hold still"; they are kept in this browser. Every 10 s
 the console (F12) logs how often your hands and body were seen, steps and pinches.
+
+The first time calibration ends, four wordless cards show the controls with drawn hands (palm turn, arm and
+shoulder walking, the pinch Cleave, the pinch-flick page). A click or key skips them; I shows them again.
