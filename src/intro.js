@@ -3,7 +3,7 @@
 // the pause screen. Each step shows a large moving drawing of what to do and a few words, and beside it the player's own
 // hands as the camera sees them; it goes on only when they have done it (a burst of light), so nothing is missed:
 //   1. GRAB & DRAG TO LOOK      the left fist held up and moved sideways (the view turned about 45 degrees)
-//   2. SWING YOUR ARMS TO WALK  arms and shoulders swung in turn (3 m walked)
+//   2. SWING YOUR ARMS BIG      both arms swung wide and in turn (3 m walked)
 //   3. PINCH, DRAW, RELEASE     the right index up, then pinched, drawn across and let go (a Cleave cut)
 //   4. PINCH & SWEEP THE PAGE   the left pinch (or two fingers) swept sideways (a page turned)
 // It sits at the top of the view, so the world can be seen answering. SKIP (or Esc) ends it.
@@ -17,7 +17,7 @@ const STEPS = [
   { words: 'GRAB &amp; DRAG TO LOOK', sub: 'left fist, held up, moved sideways', hand: 'left',
     svg: `<svg viewBox="-120 -90 240 180"><g ${S} opacity="0.45" class="mg-world"><path d="M-110 30 L-60 -10 L-20 30 M10 30 L50 -20 L100 30"/><circle cx="-80" cy="-50" r="10"/></g>
       <g class="mg-drag">${fistHand}</g><path d="M-40 66 H40 M28 58 L40 66 L28 74" ${S} opacity="0.6"/></svg>` },
-  { words: 'SWING YOUR ARMS TO WALK', sub: 'like walking, in your seat', hand: 'body',
+  { words: 'SWING YOUR ARMS BIG', sub: 'both arms, wide and in turn, to walk', hand: 'body',
     svg: `<svg viewBox="-120 -90 240 180"><g ${S}><circle cx="0" cy="-52" r="15"/><path d="M-34 -24 L34 -24 M-24 -24 L-18 40 M24 -24 L18 40"/>
       <g class="mg-armL"><path d="M-34 -24 L-52 8 L-48 34"/><circle cx="-48" cy="40" r="6"/></g><g class="mg-armR"><path d="M34 -24 L52 8 L48 34"/><circle cx="48" cy="40" r="6"/></g></g>
       <g fill="${G}"><ellipse class="mg-foot1" cx="-70" cy="66" rx="6" ry="10"/><ellipse class="mg-foot2" cx="70" cy="58" rx="6" ry="10"/></g></svg>` },

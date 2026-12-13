@@ -7,19 +7,22 @@
 // poses (tests/unit/walk.test.mjs).
 // Also the head's turn from the same pose (nose against the ears), so no second model is run for it.
 
-// MAGICIAN: the arms too. Arms swung as in walking (the wrists and elbows going on and back in turn) walk as the
-// shoulders do; either is enough, both together walk faster. Brisk: full walking pace at about 1.6 steps a second, a
-// quicker rhythm runs (forward over 1), and they stop soon after the steps stop.
+// MAGICIAN: walking is by big arm swings only, as P decided: both arms swung wide and in turn (one forward and up while
+// the other goes back and down), as in a march. Each swing over to the other side is a step, but only if each arm
+// moved its own good way, and the opposite way to the other, since the last: one arm alone, both arms raised together
+// (a cast), a small movement of the hands (a pinch, a fist, a page) and the shoulders shifting are not walking. Two
+// such swings close together start it; once walking it keeps on between swings and stops about half a second after
+// the swings stop; its speed follows the smoothed rhythm, not each step. While a hand is busy with a gesture
+// (`busy` in step()) nothing counts.
 export const WALK = {
-  swing: 0.035,     // how far (a part of the shoulders' width) one shoulder must go past the other to be a step
-  arm: 0.14,        // the same for the arms (wrists and elbows, which swing further)
+  big: 0.4,         // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
+  each: 0.5,        // and each arm must have moved this part of that, the other way to the other arm, since the last
   slow: 1.6,        // s: the slow part (how they sit) that is taken away, so only the swinging is left
-  within: 0.9,      // s: two steps this close together and they are walking
-  stopMin: 0.3,     // s after the last step to stand still, when stepping quickly
+  within: 1.0,      // s: two steps this close together and they are walking
+  hold: 0.5,        // s after the last step it keeps walking at least (more for a slow rhythm, up to 1.2)
   pace: 1.6,        // steps a second for full walking pace (forward 1); quicker runs, up to top
   top: 1.6,         // the most forward goes (over about 1.25 the game runs)
-  both: 1.25,       // shoulders and arms together: this much faster
-  same: 0.2,        // s: a shoulder's and an arm's swing this close together are the one step
+  swing: 0.035,     // (the shoulders' swing for the tuning panel's meter; they no longer walk)
 };
 
 /** The shoulders' swing in a pose: how much higher (and nearer) the left is than the right, as a part of their width. */
@@ -44,6 +47,17 @@ export function armOf(pose) {
   return n ? sum / n / w : null;
 }
 
+/** Each arm on its own: how high and forward its wrist (or, unseen, its elbow) is against its own shoulder, as a part
+ *  of the shoulders' width; null unless both arms are seen. */
+export function armsOf(pose) {
+  if (!pose || pose.length < 17) return null;
+  const seen = (p) => p && (p.v == null || p.v > 0.5);
+  const ls = pose[11], rs = pose[12], w = Math.hypot(ls.x - rs.x, ls.y - rs.y) || 1e-3;
+  const one = (wr, el, sh) => (seen(wr) ? (sh.y - wr.y) - 0.6 * ((wr.z ?? 0) - (sh.z ?? 0)) : seen(el) ? 1.6 * ((sh.y - el.y) - 0.6 * ((el.z ?? 0) - (sh.z ?? 0))) : null);
+  const L = one(pose[15], pose[13], ls), R = one(pose[16], pose[14], rs);
+  return L == null || R == null ? null : { L: L / w, R: R / w };
+}
+
 /** The head's turn from a pose (+ = to their right, about 1 for a quarter turn), as headOf in steer.js gives it from a face. */
 export function headOfPose(pose) {
   if (!pose || pose.length < 9) return null;
@@ -52,47 +66,44 @@ export function headOfPose(pose) {
   return { yaw: ((nose.x - (le.x + re.x) / 2) / w) * 2.2, pitch: 0 };
 }
 
-/** One swinging part (shoulders or arms): its own rest, taken away slowly, and the side it last swung to. */
-function swinger() {
-  let base = null, side = 0;
-  return {
-    get base() { return base ?? 0; },
-    /** a value (or null) and how far it must swing: true when it crosses well over to the other side */
-    cross(v, dt, need, slow) {
-      if (v == null) return false;
-      base = base == null ? v : base + (v - base) * Math.min(1, dt / slow);
-      const d = v - base, now = d > need ? 1 : d < -need ? -1 : 0;
-      if (!now || now === side) return false;
-      const was = side; side = now; return was !== 0;
-    },
-  };
-}
-
 export function createShoulderWalk(T = WALK) {
-  const sh = swinger(), ar = swinger();
-  let lastStep = -9, prevStep = -9, lastSh = -9, lastAr = -9, t = 0, speed = 0, steps = 0;
+  let shBase = null, base = null, side = 0, at = null, lastStep = -9, prevStep = -9, t = 0, speed = 0, steps = 0, rate = 0, walking = false;
   const api = {
     /** 0..top: how fast they walk now (over 1 is running) */
     get speed() { return speed; },
     /** steps taken (for the sound of feet and the bob of the view) */
     get steps() { return steps; },
-    /** where the shoulders rest (the tuning panel's meter), and the arms */
-    get base() { return sh.base; },
-    get armBase() { return ar.base; },
-    /** the shoulders and the arms both swinging now */
-    get both() { return t - lastSh < 1.2 && t - lastAr < 1.2; },
-    get walking() { const gap = lastStep - prevStep; return gap < T.within && t - lastStep < Math.max(T.stopMin, Math.min(T.within, gap * 1.25)); },
-    /** One frame: the pose (or null). Gives back how far forward to go (0..top) and whether a step fell this frame. */
-    step(dt, pose) {
+    /** where the shoulders rest (the tuning panel's meter), and the arms' difference */
+    get base() { return shBase ?? 0; },
+    get armBase() { return base ?? 0; },
+    get both() { return false; },
+    get walking() { return walking; },
+    /** One frame: the pose (or null), and whether a hand is busy with a gesture. Gives back how far forward to go
+     *  (0..top) and whether a step fell this frame. */
+    step(dt, pose, busy = false) {
       t += dt;
       let stepped = false;
-      const a = sh.cross(swingOf(pose), dt, T.swing, T.slow), b = ar.cross(armOf(pose), dt, T.arm, T.slow);
-      if (a) lastSh = t;
-      if (b) lastAr = t;
-      if ((a || b) && t - lastStep > T.same) { prevStep = lastStep; lastStep = t; steps++; stepped = true; }
-      const walking = api.walking;
-      const want = walking ? Math.min(T.top, (1 / Math.max(0.15, lastStep - prevStep) / T.pace) * (api.both ? T.both : 1)) : 0;
-      speed += (want - speed) * Math.min(1, dt * (want > speed ? 8 : 12));
+      const sw = swingOf(pose); if (sw != null) shBase = shBase == null ? sw : shBase + (sw - shBase) * Math.min(1, dt / T.slow);
+      const a = armsOf(pose);
+      if (a) {
+        const d = a.R - a.L;
+        base = base == null ? d : base + (d - base) * Math.min(1, dt / T.slow);
+        const off = d - base, now = off > T.big ? 1 : off < -T.big ? -1 : 0;
+        if (now && now !== side) {
+          // a swing over: a step if both arms went their own good way, opposite ways, since the last swing over
+          const ok = at && Math.sign(a.L - at.L) !== Math.sign(a.R - at.R) && Math.min(Math.abs(a.L - at.L), Math.abs(a.R - at.R)) > T.big * T.each;
+          if (side !== 0 && ok && !busy) {
+            const gap = t - lastStep;
+            prevStep = lastStep; lastStep = t; steps++; stepped = true;
+            if (gap < T.within) { rate = rate ? rate + (1 / gap - rate) * 0.5 : 1 / gap; walking = true; }
+          }
+          side = now; at = { L: a.L, R: a.R };
+        }
+      }
+      // (keeps on between swings; stops about half a second after they stop, longer for a slow rhythm)
+      if (walking && t - lastStep > Math.min(1.2, Math.max(T.hold, (rate ? 1 / rate : 0) * 1.4))) { walking = false; rate = 0; }
+      const want = walking ? Math.min(T.top, rate / T.pace) : 0;
+      speed += (want - speed) * Math.min(1, dt * (want > speed ? 4 : 6));
       if (speed < 0.02 && !walking) speed = 0;
       return { forward: speed, stepped };
     },

@@ -415,7 +415,9 @@ function tick(dt) {
   // (the head turns the view, the left hand sends them walking; keys and mouse go on working beside it)
   if (hands) {
     const so = steer.step(dt, { head: hands.frame.head ?? null, left: null, ground: groundAt, feet: walker.feet, yaw: walker.yaw });
-    const wo = shoulders.step(dt, hands.frame.pose ?? null);
+    // (MAGICIAN: a hand busy with a gesture (the Cleave, a fist dragging, a page, touching a place) does not walk)
+    const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
+    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;

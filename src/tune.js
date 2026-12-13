@@ -8,7 +8,9 @@
 //    in this browser (localStorage) and used again next time.
 //  - Every 10 s the console gets a line of how often the hands and the body were seen, steps and pinches, so feedback
 //    on how it feels can be matched to numbers.
-import { WALK, swingOf, armOf } from './walk.js';
+import { WALK, swingOf, armsOf } from './walk.js';
+// (the arms' difference, as walking takes it: right against left, each against its own shoulder)
+const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
 import { PINCH, GRAB, PAGE } from './hands.js';
 import { NATURE } from './nature.js';
@@ -17,8 +19,8 @@ import { pinchOf } from './steer.js';
 const KEY = 'magician.tune';
 /** The settings the panel and the calibration change: [label, object, field, min, max, step]. */
 export const KNOBS = [
-  ['Shoulder swing for a step', WALK, 'swing', 0.01, 0.1, 0.002],
-  ['Arm swing for a step', WALK, 'arm', 0.04, 0.4, 0.005],
+  ['Arm swing needed for a step (big)', WALK, 'big', 0.15, 0.9, 0.01],
+  ['Walking keeps on after the last swing (s)', WALK, 'hold', 0.3, 1.2, 0.05],
   ['Fist drag: turn per view width', GRAB, 'gain', 1.5, 10, 0.1],
   ['Fist drag direction (-1 world follows, 1 view follows)', GRAB, 'sign', -1, 1, 2],
   ['Fist drag: glide after letting go (higher stops sooner)', GRAB, 'glide', 1, 12, 0.5],
@@ -34,7 +36,7 @@ export const KNOBS = [
 /** What calibration sets from what it saw: the shoulders' largest swing from rest and the head's largest turn. */
 export function fitted({ swingPeak, headPeak, armPeak = 0 }) {
   const out = {};
-  if (armPeak > 0.05) out.arm = Math.min(0.4, Math.max(0.05, armPeak * 0.4));
+  if (armPeak > 0.1) out.big = Math.min(0.9, Math.max(0.2, armPeak * 0.5));
   if (swingPeak > 0.01) out.swing = Math.min(0.08, Math.max(0.012, swingPeak * 0.4));
   if (headPeak > 0.05) out.gain = Math.min(8, Math.max(2, 1.2 / Math.max(0.05, headPeak - TUNING.dead)));
   return out;
@@ -81,7 +83,7 @@ export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
 
   // ---- calibration ----
   const cal = document.createElement('div'); cal.id = 'mg-cal'; cal.style.opacity = '0'; document.body.appendChild(cal);
-  const ALL = [['Sit still', 1.8], ['Walk in place: swing your arms and shoulders', 2.6], ['Turn your head, and back', 2.2]];
+  const ALL = [['Sit still', 1.8], ['Walk in place: swing your arms BIG, in turn', 3], ['Turn your head, and back', 2.2]];
   let STEPS = ALL;
   let c = null;
   function calibrate() { const use = TUNING.headOn ? ALL : ALL.slice(0, 2); STEPS = use.map(([w, len], i) => [`${i + 1} / ${use.length}`, w, len]); c = { i: 0, t: 0, swings: [], arms: [], yaws: [], swingRest: 0, armRest: 0, yawRest: 0, swingPeak: 0, armPeak: 0, headPeak: 0 }; steer.recalibrate?.(); cal.style.opacity = '1'; }
@@ -101,7 +103,7 @@ export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
         const base = shoulders?.base ?? 0, scale = 0.12;
         meter('#mg-sw', sw == null ? 0 : (sw - base) / scale, [WALK.swing / scale, -WALK.swing / scale]);
         const am = pose ? armOf(pose) : null;
-        meter('#mg-ar', am == null ? 0 : (am - (shoulders?.armBase ?? 0)) / 0.5, [WALK.arm / 0.5, -WALK.arm / 0.5]);
+        meter('#mg-ar', am == null ? 0 : (am - (shoulders?.armBase ?? 0)) / 1, [WALK.big / 1, -WALK.big / 1]);
         meter('#mg-pl', hands.palmOn ? (hands.palmLook / Math.max(dt, 1e-3)) / 3 : 0);
         meter('#mg-hd', yaw == null ? 0 : yaw / 0.4);
         meter('#mg-pc', pr == null ? 0 : (pr - 0.5) / 0.5, [(PINCH.close - 0.5) / 0.5, (PINCH.open - 0.5) / 0.5]);
@@ -122,7 +124,7 @@ export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
             const got = fitted(c);
             if (got.swing) WALK.swing = got.swing;
             if (got.gain) TUNING.gain = got.gain;
-            if (got.arm) WALK.arm = got.arm;
+            if (got.big) WALK.big = got.big;
             console.info('[magician] calibrated:', JSON.stringify({ swingPeak: +c.swingPeak.toFixed(3), armPeak: +c.armPeak.toFixed(3), headPeak: +c.headPeak.toFixed(3), ...got }));
             save(); showValues(); c = null; cal.style.opacity = '0'; onDone();
           }
