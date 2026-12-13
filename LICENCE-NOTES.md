@@ -5,6 +5,7 @@ Code MIT (`LICENSE`). The world is drawn by code in `src/`: there are no models,
 
 | What | Where | Source and licence |
 | --- | --- | --- |
+| Place sounds made in code: wind, grass, leaves, water, birds | src/ambience.js | Written for MAGICIAN, MIT; no recordings |
 | The game | `src/`, `index.html`, `tools/` | Patch, MIT |
 | three.js 0.186.1 | npm | MIT; its notice is written into each build as `THIRD-PARTY-NOTICES.md` |
 | three-avbd | `vendor/three-avbd` | Steven Bobyn, MIT, at the commit named in its `VENDOR.md`, one kernel changed; third parties in its `THIRD_PARTY_NOTICES.md` |

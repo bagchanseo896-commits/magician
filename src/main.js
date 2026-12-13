@@ -48,6 +48,7 @@ import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
+import { createAmbience } from './ambience.js';
 import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
@@ -284,6 +285,17 @@ if (sound && !capture) {
 }
 
 if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
+// MAGICIAN: the place's own sound made in code (wind, grass, leaves, water, birds), since the recordings are not
+// published; and, as a raised hand cannot wake a page's sound, a small note asking for one click until it is awake.
+const ambience = sound && !capture ? createAmbience(sound) : null;
+window.__ambience = ambience;
+if (sound && !capture) {
+  const note = document.createElement('div'); note.id = 'mg-sound';
+  note.style.cssText = 'position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);z-index:8;padding:0.8vh 1.8vh;border-radius:3vh;background:rgba(10,12,24,0.75);border:1px solid rgba(240,216,156,0.45);color:#f3e4c0;font:1.7vh Palatino Linotype,Georgia,serif;letter-spacing:0.12em;cursor:pointer;display:none';
+  note.innerHTML = '<svg viewBox="-12 -12 24 24" width="16" height="16" style="vertical-align:-3px;margin-right:8px" fill="none" stroke="#f0d89c" stroke-width="2" stroke-linecap="round"><path d="M-9 -3 H-4 L2 -8 V8 L-4 3 H-9 Z"/><path d="M5 -4 Q8 0 5 4 M7 -7 Q12 0 7 7"/></svg>CLICK ONCE FOR SOUND';
+  document.body.appendChild(note);
+  setInterval(() => { note.style.display = begun && sound.ctx.state !== 'running' && !sound.quiet ? '' : 'none'; }, 500);
+}
 
 // The duel: you and the other wizard, by the same rules.
 const duel = duelling && me && other ? createDuel({ world, air, fx, scene, camera, walker, staff, me, other, sound, dom: capture ? null : renderer.domElement, view: () => third, skill: q.has('bot') ? Math.min(1, Math.max(0, Number(q.get('bot')))) : 0.2, calm: q.has('calm') || testing, asleep: q.has('asleep'), dev, set: q.get('rules') ?? 'duel' }) : null;
@@ -488,6 +500,7 @@ function tick(dt) {
   time.after(dt * pace);
   duel?.update(dt * pace);
   sound?.update(dt, { blast, hole, twister, time, ruin, camera, fire, cast: duel ? duel.cast : spells?.cast, theirs: duel?.theirs, world, walker });
+  ambience?.update(dt, world, walker, blast.phase === 'idle' && hole.phase === 'idle' && twister.phase === 'idle' ? 1 : 0);
   // (the rim of the spell in hand fills as it is gathered, and stands full while it is poured or held open)
   if (spells) { const c = spells.cast; spellsBar.charge(time.phase !== 'idle' ? time.left : c.holding ? c.charge : blast.charge > 0 ? blast.charge : cleave?.charge > 0 ? cleave.charge : giant?.charge > 0 ? giant.charge : c.pour || hole.phase === 'open' || twister.phase === 'gather' || twister.phase === 'live' ? 1 : 0); }
   // (the day goes dark red for a blast being gathered, and violet for a singularity)
