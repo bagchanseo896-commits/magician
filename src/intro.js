@@ -79,7 +79,7 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
  * The step-by-step lesson. hands: hands.js's api (its frame, with the pose, palmLook, stage, flip, paging);
  * where(): where the player stands (a Vector3), to count the metres walked.
  */
-export function createIntro({ hands, where = () => null, moves = () => ({ lift: 0, down: false }) } = {}) {
+export function createIntro({ hands, where = () => null, moves = () => ({ lift: 0, down: false }), slash = true } = {}) {
   let metres = 0, last = null;
   const walked = () => metres, body = () => hands.frame?.pose ?? null;
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -90,6 +90,8 @@ export function createIntro({ hands, where = () => null, moves = () => ({ lift: 
   const dots = [...root.querySelectorAll('.dots i')], cv = root.querySelector('canvas'), g = cv.getContext('2d');
   let i = 0, on = false, raf = 0, done = 0, won = 0, turned = 0, from = 0, cut = false, flipped = false, jumped = 0, downFor = 0;
   const show = (k) => {
+    // (MAGICIAN: the Cleave is put away for now (main.js SLASH): its step is passed over)
+    if (k === 2 && !slash) k = 3;
     i = k; done = 0; won = 0; turned = 0; from = walked(); cut = false; flipped = false; jumped = 0; downFor = 0;
     card.innerHTML = STEPS[k].svg; words.innerHTML = STEPS[k].words; sub.textContent = STEPS[k].sub;
     dots.forEach((d, j) => d.classList.toggle('on', j <= k)); root.classList.remove('won');

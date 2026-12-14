@@ -271,8 +271,10 @@ const cutTip = document.getElementById('cut-tip');
 const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, fx, scene, wizards, heard: (what, o) => sound?.cue(what, o) }) : null;
 // (MAGICIAN: the Cleave starts small and grows with use and with spells found: evolve.js. The moment it grows: light
 //  off the right hand, a chime, and its mark in the corner filled one more)
+// (MAGICIAN: the owner: the Cleave is taken out for now. Not known, not made, not taught; ?slash brings it back)
+const SLASH = q.has('slash');
 const growMark = (() => {
-  if (capture) return null;
+  if (capture || !SLASH) return null;
   const el = document.createElement('div'); el.id = 'mg-grow';
   el.style.cssText = 'position:fixed;left:2vh;bottom:2vh;z-index:7;display:flex;gap:0.5vh;align-items:center;pointer-events:none;opacity:0.75;transition:transform 0.4s ease,opacity 0.4s ease';
   document.body.appendChild(el);
@@ -285,7 +287,7 @@ let growGlow = 0;
 const evolve = window.__evolve = createEvolve({ onGrow: (tier) => { sound?.cue('grow', { tier }); growGlow = 1.2; growMark?.(tier, true); } });
 growMark?.(evolve.tier);
 window.__grow = GROW;
-const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o), grow: () => evolve.m, onCut: () => evolve.cut() }) : null;
+const cleave = staff && !duelling && SLASH ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o), grow: () => evolve.m, onCut: () => evolve.cut() }) : null;
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), onSplash: (p, w, dt) => window.__play?.splash(p, w, dt), blocked: () => (window.__play?.phase === 'play' && window.__play.onWater?.()) || Boolean(window.__nature?.onPlace()) }) : null;
 spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
@@ -305,7 +307,7 @@ window.__play = play;
 const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => book.learned(spell) }) : null;
 window.__nature = nature;
 let touch = null, wave = null;   // (MAGICIAN: made once the sound is there, below)
-if (play) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
+if (play && SLASH) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
 if (found && q.has('allpages')) { found.learnAll(); if (play) { SPELLS.forEach((s, i) => { if (!s.sandbox) spells.learn(i); }); spells.select(SPELLS.findIndex((s) => s.key === 'cleave')); } }
 let mouseHeld = false;
 addEventListener('mousedown', (e) => { if (e.button === 0) mouseHeld = true; });
@@ -342,7 +344,7 @@ window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
 // MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
 // the tuning panel (T), and a line of numbers in the console every 10 s
-const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet, moves: () => ({ lift: walker.lift ?? 0, down: (walker.duck ?? 0) > 0.7 }) }) : null;
+const intro = hands && q.has('cam') && !capture ? createIntro({ hands, slash: SLASH, where: () => walker.feet, moves: () => ({ lift: walker.lift ?? 0, down: (walker.duck ?? 0) > 0.7 }) }) : null;
 window.__intro = intro;
 // MAGICIAN: how well the camera sees the player (shown while calibrating and in the lesson, and whenever it is poor)
 const camCheck = hands && q.has('cam') && !capture ? createCamCheck({ hands }) : null;
@@ -357,7 +359,7 @@ if (q.has('cam') && !capture) {
   const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
-  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'walk' + sep + (SLASH ? pinch + 'cleave' + sep : '') + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
   const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound &middot; Q: quality &middot; F: frame rate';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
