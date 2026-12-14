@@ -289,6 +289,14 @@ window.__steer = steer;
 const shoulders = createShoulderWalk();
 // (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
 //  so the player sees when the game thinks they are swinging)
+// (MAGICIAN: the wheel, faint, while both fists hold it: its rim and a mark turned as far as the hands have turned it)
+const wheelHud = camPlay ? (() => {
+  const el = document.createElement('div');
+  el.innerHTML = '<svg viewBox="-60 -60 120 120" style="width:100%;height:100%"><circle r="50" fill="none" stroke="rgba(240,216,156,0.35)" stroke-width="3"/><g><path d="M-50 0 H-20 M20 0 H50 M0 20 V50" stroke="rgba(240,216,156,0.55)" stroke-width="4" stroke-linecap="round"/><circle r="6" fill="rgba(240,216,156,0.5)"/></g></svg>';
+  el.style.cssText = 'position:fixed;left:50%;top:62%;width:16vh;height:16vh;transform:translate(-50%,-50%);z-index:5;pointer-events:none;opacity:0;transition:opacity 0.2s';
+  document.body.appendChild(el); const g = el.querySelector('g');
+  return (a) => { el.style.opacity = a == null ? '0' : '1'; if (a != null) g.setAttribute('transform', 'rotate(' + (a * 180 / Math.PI).toFixed(1) + ')'); };
+})() : null;
 const walkMeter = camPlay ? (() => {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:50%;bottom:1.6vh;transform:translateX(-50%);z-index:6;width:16vh;height:0.9vh;border-radius:1vh;background:rgba(0,0,0,0.35);overflow:hidden;pointer-events:none;box-shadow:0 0 0 1px rgba(255,230,180,0.25)';
@@ -316,7 +324,7 @@ if (q.has('cam') && !capture) {
   const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
-  window.__camHint = palm + 'fist drag: look' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'walk' + sep + pinch + 'cleave' + sep + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
   const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound &middot; Q: quality &middot; F: frame rate';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
@@ -445,10 +453,11 @@ function tick(dt) {
   // (the head turns the view, the left hand sends them walking; keys and mouse go on working beside it)
   if (hands) {
     const so = steer.step(dt, { head: hands.frame.head ?? null, left: null, ground: groundAt, feet: walker.feet, yaw: walker.yaw });
-    // (MAGICIAN: a hand busy with a gesture (the Cleave, a fist dragging, a page, touching a place) does not walk)
+    // (MAGICIAN: a hand busy with a gesture (the Cleave, the wheel, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     const wo = shoulders.step(dt, hands.frame.pose ?? null, busy);
     walkMeter?.(shoulders);
+    wheelHud?.(hands.wheel);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;

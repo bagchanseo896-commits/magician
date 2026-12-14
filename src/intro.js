@@ -2,7 +2,7 @@
 // MAGICIAN: how to play, step by step, the first time calibration ends (kept in this browser) and again with I or from
 // the pause screen. Each step shows a large moving drawing of what to do and a few words, and beside it the player's own
 // hands as the camera sees them; it goes on only when they have done it (a burst of light), so nothing is missed:
-//   1. GRAB & DRAG TO LOOK      the left fist held up and moved sideways (the view turned about 45 degrees)
+//   1. RAISE BOTH FISTS & STEER both fists up, turned like a steering wheel (the view turned about 45 degrees)
 //   2. SWING YOUR ARMS BIG      both arms swung wide and in turn (3 m walked)
 //   3. PINCH, DRAW, RELEASE     the right index up, then pinched, drawn across and let go (a Cleave cut)
 //   4. PINCH & SWEEP THE PAGE   the left pinch (or two fingers) swept sideways (a page turned)
@@ -14,9 +14,10 @@ const fistHand = `<g ${S}><path d="M-24 -6 Q-26 30 0 36 Q26 30 24 -6 Z"/><path d
 // a pinch: thumb and index meeting in a ring, the other fingers curled
 const pinchHand = `<g ${S}><path d="M-20 12 Q-22 34 0 40 Q22 34 20 12 Z"/><path d="M-6 12 V-22 Q-5 -32 3 -27"/><path d="M-20 16 Q-28 -6 1 -25"/><path d="M4 12 Q12 -2 15 8 M12 13 Q19 4 21 12"/></g><circle cx="2" cy="-26" r="3" fill="#fff3cf"/>`;
 const STEPS = [
-  { words: 'GRAB &amp; DRAG TO LOOK', sub: 'left fist, held up, moved sideways', hand: 'left',
-    svg: `<svg viewBox="-120 -90 240 180"><g ${S} opacity="0.45" class="mg-world"><path d="M-110 30 L-60 -10 L-20 30 M10 30 L50 -20 L100 30"/><circle cx="-80" cy="-50" r="10"/></g>
-      <g class="mg-drag">${fistHand}</g><path d="M-40 66 H40 M28 58 L40 66 L28 74" ${S} opacity="0.6"/></svg>` },
+  { words: 'RAISE BOTH FISTS &amp; STEER', sub: 'both fists up, turned like a wheel: a little turns slowly', hand: 'left',
+    svg: `<svg viewBox="-120 -90 240 180"><g class="mg-drag"><circle cx="0" cy="0" r="62" ${S} opacity="0.45"/>
+      <g transform="translate(-62 0) scale(0.7)">${fistHand}</g><g transform="translate(62 0) scale(0.7)">${fistHand}</g></g>
+      <path d="M-40 -78 Q0 -94 40 -78 M30 -86 L40 -78 L28 -72" ${S} opacity="0.6"/></svg>` },
   { words: 'SWING YOUR ARMS BIG', sub: 'both arms, wide and in turn, to walk', hand: 'body',
     svg: `<svg viewBox="-120 -90 240 180"><g ${S}><circle cx="0" cy="-52" r="15"/><path d="M-34 -24 L34 -24 M-24 -24 L-18 40 M24 -24 L18 40"/>
       <g class="mg-armL"><path d="M-34 -24 L-52 8 L-48 34"/><circle cx="-48" cy="40" r="6"/></g><g class="mg-armR"><path d="M34 -24 L52 8 L48 34"/><circle cx="48" cy="40" r="6"/></g></g>
@@ -47,7 +48,7 @@ const CSS = `#mg-intro { position: fixed; left: 50%; top: 3vh; transform: transl
 #mg-intro.won .card { animation: mg-won 0.9s ease-out; } @keyframes mg-won { 0% { filter: drop-shadow(0 0 1vh rgba(255,210,140,0.35)); } 30% { filter: drop-shadow(0 0 5vh rgba(255,240,190,1)) brightness(1.8); } 100% { filter: drop-shadow(0 0 1vh rgba(255,210,140,0.35)); } }
 #mg-intro .spark { position: absolute; width: 1vh; height: 1vh; border-radius: 50%; background: #fff3cf; box-shadow: 0 0 1.5vh #ffd98a; pointer-events: none; animation: mg-spark 0.9s ease-out forwards; }
 @keyframes mg-spark { from { transform: translate(0,0) scale(1); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; } }
-.mg-drag { animation: mg-drag 2.4s ease-in-out infinite; } @keyframes mg-drag { 0%, 15% { transform: translateX(-40px); } 65%, 80% { transform: translateX(40px); } 100% { transform: translateX(-40px); } }
+.mg-drag { animation: mg-drag 2.4s ease-in-out infinite; } @keyframes mg-drag { 0%, 15% { transform: rotate(-25deg); } 65%, 80% { transform: rotate(25deg); } 100% { transform: rotate(-25deg); } }
 .mg-world { animation: mg-drag 2.4s ease-in-out infinite; }
 .mg-armL { transform-origin: -34px -24px; animation: mg-swing 0.9s ease-in-out infinite alternate; }
 .mg-armR { transform-origin: 34px -24px; animation: mg-swing 0.9s ease-in-out infinite alternate-reverse; }

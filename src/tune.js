@@ -12,7 +12,7 @@ import { WALK, swingOf, armsOf } from './walk.js';
 // (the arms' difference, as walking takes it: right against left, each against its own shoulder)
 const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
-import { PINCH, GRAB, PAGE } from './hands.js';
+import { PINCH, WHEEL, PAGE } from './hands.js';
 import { NATURE } from './nature.js';
 import { pinchOf } from './steer.js';
 
@@ -21,9 +21,11 @@ const KEY = 'magician.tune';
 export const KNOBS = [
   ['Arm swing needed for a step (big)', WALK, 'big', 0.15, 0.9, 0.01],
   ['Walking keeps on after the last swing (s)', WALK, 'hold', 0.3, 1.2, 0.05],
-  ['Fist drag: turn per view width', GRAB, 'gain', 1.5, 10, 0.1],
-  ['Fist drag direction (-1 world follows, 1 view follows)', GRAB, 'sign', -1, 1, 2],
-  ['Fist drag: glide after letting go (higher stops sooner)', GRAB, 'glide', 1, 12, 0.5],
+  ['Wheel: fastest turn (rad/s)', WHEEL, 'rate', 0.6, 5, 0.1],
+  ['Wheel: angle for the fastest turn (rad)', WHEEL, 'range', 0.3, 1.5, 0.05],
+  ['Wheel: still zone (rad)', WHEEL, 'dead', 0, 0.3, 0.01],
+  ['Wheel: fine control (higher: slower for a little turn)', WHEEL, 'power', 1, 3, 0.1],
+  ['Wheel direction (1: right fist down turns right)', WHEEL, 'sign', -1, 1, 2],
   ['Page sweep needed', PAGE, 'flick', 0.03, 0.2, 0.005],
   ['Head turns view (0 off, 1 on)', TUNING, 'headOn', 0, 1, 1],
   ['Head turn: view per head', TUNING, 'gain', 1.5, 8, 0.1],
@@ -66,7 +68,7 @@ export function createTune({ hands, steer, shoulders, onDone = () => {} }) {
   panel.innerHTML = `<h3>TUNING</h3>
     <div class="m"><b>Shoulders</b><i id="mg-sw"><s></s><u></u><u></u></i></div>
     <div class="m"><b>Arms</b><i id="mg-ar"><s></s><u></u><u></u></i></div>
-    <div class="m"><b>Left fist drag</b><i id="mg-pl"><s></s></i></div>
+    <div class="m"><b>Wheel (both fists)</b><i id="mg-pl"><s></s></i></div>
     <div class="m"><b>Head turn</b><i id="mg-hd"><s></s></i></div>
     <div class="m"><b>Pinch</b><i id="mg-pc"><s></s><u></u><u></u></i></div>
     <div class="m"><b>Seen</b><span id="mg-seen"></span></div>

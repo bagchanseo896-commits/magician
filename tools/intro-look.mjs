@@ -17,7 +17,7 @@ try {
   await p.evaluate(() => {
     const H = (shape, x, y, more = {}) => ({ shape, palm: { x, y }, tip: { x, y: y - 0.08 }, ...more });
     let t = 0; const fake = { name: 'mediapipe', read(dt) { t += dt; const s = window.__intro.step, k = (t % 1.2) / 1.2;
-      if (s === 0) return { left: H('fist', 0.25 + 0.3 * k, 0.45), right: null };
+      if (s === 0) { const a = Math.min(0.6, k * 2); return { left: H('fist', 0.5 - 0.2 * Math.cos(a), 0.45 - 0.2 * Math.sin(a)), right: H('fist', 0.5 + 0.2 * Math.cos(a), 0.45 + 0.2 * Math.sin(a)) }; }
       if (s === 2) { const c = t % 2.4; if (c < 0.6) return { left: null, right: H('point', 0.4, 0.4, { pinch: 1.2 }) }; if (c < 1.8) return { left: null, right: H('point', 0.4 + (c - 0.6) * 0.3, 0.4, { pinch: 0.1 }) }; return { left: null, right: H('point', 0.76, 0.4, { pinch: 1.2 }) }; }
       if (s === 3) return { left: H('point', 0.5 - 0.3 * k, 0.5, { pinch: 0.1 }), right: null };
       return { left: null, right: null }; } };

@@ -37,6 +37,17 @@ export function shapeOf(pts) {
  *  glide: how fast the turn left after letting go dies away (1/s); up: below this (0..1 down the view) a fist is resting;
  *  settle: s a fist is held before it grabs. */
 export const GRAB = { gain: 4.5, sign: -1, glide: 4, up: 0.85, settle: 0.08 };
+/** MAGICIAN: turning the view as with a steering wheel: both fists up (above up, 0..1 down the view) held settle s grab
+ *  it; the line between them turned from where it was when grabbed turns the view, slowly for a little turn and faster
+ *  for more: nothing within dead (rad), then up to rate (rad/s) at range (rad) along a curve (power). smooth: how fast
+ *  the wheel's angle follows the hands (1/s; the hands' shake is taken out). sign 1: the right fist lowered turns right.
+ *  Either fist opened lets go, and the turn stops at once. */
+export const WHEEL = { up: 0.78, settle: 0.12, dead: 0.07, range: 0.9, rate: 2.2, power: 1.6, smooth: 12, sign: 1 };
+/** The wheel's turn (rad/s) for its angle from where it was grabbed (rad). */
+export function wheelRate(angle, W = WHEEL) {
+  const a = Math.abs(angle); if (a <= W.dead) return 0;
+  return Math.sign(angle) * W.sign * W.rate * Math.pow(Math.min(1, (a - W.dead) / (W.range - W.dead)), W.power);
+}
 /** A page: swept this far (0..1 of the view) within 0.4 s, pinched or with two fingers up. */
 export const PAGE = { flick: 0.07 };
 
@@ -71,7 +82,7 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
     /** a page turned this frame: 1 on, -1 back, 0 none */
     flip: 0,
     /** the view's turn this frame from the left fist dragging (rad, + to the right), whether it holds the world now, and whether the left hand is on a page */
-    palmLook: 0, palmOn: false, paging: false,
+    palmLook: 0, palmOn: false, paging: false, wheel: null,
     use(source) { src = source; source.init?.(); },
     /** what the source sees now, without playing it (the title waits for a raised hand with it) */
     peek() { return src?.read?.(0) ?? null; },
@@ -151,24 +162,21 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
       // MAGICIAN: the view: the left hand closed into a fist grabs the world, and moved sideways drags it round (as a
       // picture is dragged with the mouse: the world goes with the fist). Opened, it lets go, and the turn glides on a
       // little and stops. A fist low down (the hand resting) grabs nothing.
-      const grabbing = Boolean(l && l.shape === 'fist' && l.palm.y < GRAB.up);
-      if (grabbing) {
+      // (the wheel: both fists up; the line between them, turned, turns the view)
+      const rr = f.right;
+      const wheeling = Boolean(l && rr && l.shape === 'fist' && rr.shape === 'fist' && l.palm.y < WHEEL.up && rr.palm.y < WHEEL.up && rr.palm.x - l.palm.x > 0.08);
+      if (wheeling) {
+        const raw = Math.atan2(rr.palm.y - l.palm.y, rr.palm.x - l.palm.x);
         left.fistT = (left.fistT ?? 0) + dt;
-        if (left.fistT >= GRAB.settle) {
-          const x = l.palm.x;
-          if (left.grabX == null) { left.grabX = x; left.spin = 0; }
-          const turn = (x - left.grabX) * GRAB.gain * GRAB.sign;
-          left.grabX = x;
-          left.spin = dt > 0 ? left.spin + (turn / dt - left.spin) * Math.min(1, dt * 12) : left.spin;
-          api.palmLook = turn;
+        if (left.fistT >= WHEEL.settle) {
+          if (left.wheel0 == null) { left.wheel0 = raw; left.wheelA = 0; }
+          let d = raw - left.wheel0; d = Math.atan2(Math.sin(d), Math.cos(d));
+          left.wheelA += (d - left.wheelA) * Math.min(1, dt * WHEEL.smooth);
+          api.palmLook = wheelRate(left.wheelA) * dt;
         } else api.palmLook = 0;
-      } else {
-        left.fistT = 0; left.grabX = null;
-        left.spin = (left.spin ?? 0) * Math.exp(-GRAB.glide * dt);
-        if (Math.abs(left.spin) < 0.05) left.spin = 0;
-        api.palmLook = left.spin * dt;
-      }
-      api.palmOn = left.grabX != null;
+      } else { left.fistT = 0; left.wheel0 = null; left.wheelA = 0; api.palmLook = 0; }
+      api.palmOn = left.wheel0 != null;
+      api.wheel = left.wheel0 != null ? left.wheelA : null;
       // a page: the left thumb and index pinched (holding a page's corner), or the index and middle held up together,
       // swept sideways (either way) turns it; a fist never does (its thumb lies on the index)
       const pinchL = l ? (l.pinch ?? (l.pts ? pinchOf(l.pts) : null)) : null;
