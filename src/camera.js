@@ -5,6 +5,7 @@
 //   public/mediapipe/hand_landmarker.task                             Google's hand landmarker model (Apache-2.0)
 // Opened with ?cam. The picture is mirrored, so the hand on the right of the view is the player's right hand.
 import { createKeeper } from './keep.js';
+import { createSides } from './sides.js';
 import { handSmoother } from './filter.js';
 import { shapeOf } from './hands.js';
 import { headOfPose } from './walk.js';
@@ -58,41 +59,20 @@ async function openCamera() {
   }
 }
 
-/** MAGICIAN: which hand is which. It was by place alone (the one further right is the right hand), so a left fist
- *  dragged over to the right became the right hand and took out the Cleave. Now MediaPipe's own guess is taken, as
- *  sure as it is; and whether its names are the player's or the other way round (they depend on the picture being
- *  mirrored or not) is learnt, from the frames where both hands are seen apart: there place is sure. `?swaphands`
- *  turns it round by hand. Pure but for that memory, which is kept here. */
+/** MAGICIAN: which hand is which: sides.js (the body's wrists first, then each hand kept from picture to picture,
+ *  then the side of the body with MediaPipe's name as a weak vote). Here each hand found is made as the player sees it. */
 // (?posesmall: the body from a quarter-size copy, as before: cheaper, worse for a player sat back)
 const HSIZE = Number(new URLSearchParams(globalThis.location?.search ?? '').get('hsize')) || 0;
 const POSE_SMALL = new URLSearchParams(globalThis.location?.search ?? '').has('posesmall');
-export const SIDES = { votes: 0, swap: new URLSearchParams(globalThis.location?.search ?? '').has('swaphands') };
-export function handsOf(list, sides = []) {
-  const hands = { left: null, right: null };
-  const seen = list.map((pts, i) => {
+export function seenOf(list, sides = []) {
+  return list.map((pts, i) => {
     const m = pts.map(([x, y, z]) => ({ x: 1 - x, y, z: z ?? 0 }));
     return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m, said: sides[i]?.[0] ?? '', sure: sides[i]?.[1] ?? 0 };
   });
-  seen.sort((a, b) => a.palm.x - b.palm.x);
-  // MediaPipe names its hands as if the picture were a mirror; this picture is not, so its 'Left' is the player's right
-  // (learnt as it goes, from both hands seen well apart)
-  if (seen.length >= 2 && seen[0].said && seen[1].said && seen[0].said !== seen[1].said && seen[1].palm.x - seen[0].palm.x > 0.15) {
-    SIDES.votes = Math.max(-30, Math.min(30, SIDES.votes + (seen[1].said === 'Left' ? 1 : -1)));
-  }
-  const leftIsRight = SIDES.votes >= 0;   // (MediaPipe's 'Left' is the player's right: so it is for a webcam not mirrored)
-  const sideOf = (h) => { const r = (h.said === 'Left') === leftIsRight; return SIDES.swap ? !r : r; };
-  if (seen.length === 1) {
-    const h = seen[0];
-    if (h.said && h.sure > 0.6) { if (sideOf(h)) hands.right = h; else hands.left = h; }
-    else if (h.palm.x > 0.45) hands.right = h; else hands.left = h;
-  } else if (seen.length >= 2) {
-    const a = seen[0], b = seen[seen.length - 1];
-    // two: by place, unless MediaPipe is sure both ways that they are crossed
-    if (a.said && b.said && a.said !== b.said && a.sure > 0.85 && b.sure > 0.85 && sideOf(a) && !sideOf(b)) { hands.right = a; hands.left = b; }
-    else { hands.left = a; hands.right = b; }
-  }
-  return hands;
 }
+export const SIDER = createSides();
+/** The hands of one picture ({ left, right }): its hands (21 raw points each), MediaPipe's names, the body seen with them. */
+export function handsOf(list, sides = [], pose = null, now = performance.now() / 1000) { return SIDER.step(seenOf(list, sides), pose, now); }
 
 /** MAGICIAN: the hands as the game reads them each frame, smoothed and carried on between pictures (filter.js): the
  *  points from the picture taken at `stamp` (ms), read at `now` (ms). Each side keeps its own filter, started afresh
@@ -151,7 +131,7 @@ export async function webcamSource() {
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
     stamp = d.t ?? performance.now();
     // (MAGICIAN: a hand the picture missed (quick, blurred, a little out of it) kept through it: keep.js)
-    hands = noKeep ? handsOf(d.hands ?? [], d.sides ?? []) : keeper.step(handsOf(d.hands ?? [], d.sides ?? []), pose, stamp / 1000);
+    { const h = handsOf(d.hands ?? [], d.sides ?? [], pose, stamp / 1000); hands = noKeep ? h : keeper.step(h, pose, stamp / 1000); }
     // (how old a picture's hands are when they come back: taken, sent, found)
     if (d.light != null) track.light = d.light; ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
   };
@@ -205,7 +185,7 @@ export async function webcamSourceMain() {
         // (the face every other picture: the head turns slowly next to the hands)
         odd = !odd;
         if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z, v: p.visibility ?? 1 })) : null; head = headOfPose(pose); }
-        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]));
+        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]), pose, now / 1000);
       }
       hands.head = head; hands.pose = pose;
       return hands;
