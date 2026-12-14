@@ -92,6 +92,7 @@ try {
     console.log('  idle/program/gc ms', ['(idle)', '(program)', '(garbage collector)'].map((n) => [...self].filter(([k]) => k.startsWith(n)).reduce((a, [, v]) => a + v, 0).toFixed(0)).join(' / '));
   };
   const only = process.env.ONLY ?? '';
+  if (process.env.TIER) await p.evaluate((k) => { window.__grow.force = k; }, Number(process.env.TIER));
   if (only) await p.evaluate((o) => { window.__stressOnly = o; }, only);
   if (!only || only === 'cottage' || only.startsWith('c-')) await run('cottage: walk + cleave + wheel + float ' + only);
   if (!only || only.startsWith('p')) await p.evaluate(() => { window.__stressPhase = 'pond'; window.lab.teleport(19, 11, 19, 5); window.lab.walker.pitch = 0.5; });

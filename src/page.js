@@ -406,6 +406,9 @@ export function createPage(renderer) {
       waits.push(renderer.compileAsync(stage, flat));
       await Promise.all(waits);
     },
+    /** (MAGICIAN) How many samples the page's sheet is smoothed with (4; fewer on battery: each frame's sheet is
+     *  resolved from them, a cost the GPU pays whatever the size of the picture) */
+    samples(n) { if (scene.samples === n) return; scene.samples = n; scene.dispose(); },
     /** world, camera: what is seen. hand: { scene, camera }, drawn over it. sun: the way to the sun. */
     render(world, camera, hand, sun) {
       // where the sun is on the page, and how squarely the eye faces it

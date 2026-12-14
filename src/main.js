@@ -49,6 +49,7 @@ import { createShoulderWalk } from './walk.js';
 import { createWave } from './wave.js';
 import { createLevitate, LEVITATE } from './levitate.js';
 import { createLevFx } from './levfx.js';
+import { createEvolve, GROW } from './evolve.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
 import { createAmbience } from './ambience.js';
@@ -268,7 +269,23 @@ fitting.push(() => time.resize(innerHeight * renderer.getPixelRatio()));
 // (the Cleave draws its stroke in the scene and runs its own instant; its sounds go to the sound, which is made further down)
 const cutTip = document.getElementById('cut-tip');
 const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, fx, scene, wizards, heard: (what, o) => sound?.cue(what, o) }) : null;
-const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o) }) : null;
+// (MAGICIAN: the Cleave starts small and grows with use and with spells found: evolve.js. The moment it grows: light
+//  off the right hand, a chime, and its mark in the corner filled one more)
+const growMark = (() => {
+  if (capture) return null;
+  const el = document.createElement('div'); el.id = 'mg-grow';
+  el.style.cssText = 'position:fixed;left:2vh;bottom:2vh;z-index:7;display:flex;gap:0.5vh;align-items:center;pointer-events:none;opacity:0.75;transition:transform 0.4s ease,opacity 0.4s ease';
+  document.body.appendChild(el);
+  return (tier, flash = false) => {
+    el.innerHTML = '<svg viewBox="-12 -12 24 24" width="22" height="22" fill="none" stroke="#f0d89c" stroke-width="2" stroke-linecap="round"><path d="M-9 9 L9 -9 M3 -9 H9 V-3"/></svg>' + [1, 2, 3].map((k) => `<span style="width:0.9vh;height:0.9vh;border-radius:50%;border:1px solid #f0d89c;background:${k <= tier ? '#f0d89c' : 'transparent'}"></span>`).join('');
+    if (flash) { el.style.transform = 'scale(1.6)'; el.style.opacity = '1'; setTimeout(() => { el.style.transform = ''; el.style.opacity = '0.75'; }, 900); }
+  };
+})();
+let growGlow = 0;
+const evolve = window.__evolve = createEvolve({ onGrow: (tier) => { sound?.cue('grow', { tier }); growGlow = 1.2; growMark?.(tier, true); } });
+growMark?.(evolve.tier);
+window.__grow = GROW;
+const cleave = staff && !duelling ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o), grow: () => evolve.m, onCut: () => evolve.cut() }) : null;
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), onSplash: (p, w, dt) => window.__play?.splash(p, w, dt), blocked: () => (window.__play?.phase === 'play' && window.__play.onWater?.()) || Boolean(window.__nature?.onPlace()) }) : null;
 spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
@@ -549,6 +566,15 @@ function tick(dt) {
   if ((walker.lift ?? 0) > 0.1) inp.jump = false;   // (floating: no jump off the air)
   walker.update(dt * (cleave?.pace ?? 1), inp);
   fx.budget = window.__lowPower ? 0.5 : 1;
+  // (the page's sheet smoothed with 4 samples; ?msaa=N to try others: none on battery measured no better)
+  post.samples?.(q.has('msaa') ? Number(q.get('msaa')) : 4);
+  // (the Cleave's growth: spells found beyond the first count; and the moment it grows, light rising off the right hand)
+  if (spells) evolve.found(Math.max(0, spells.known.length - 1));
+  if (growGlow > 0) {
+    growGlow -= dt;
+    const h = hands?.frame?.right, e = camera.matrixWorld.elements, p = camera.position, sx = h ? (h.palm.x * 2 - 1) * 0.5 * camera.aspect : 0.3, sy = h ? -(h.palm.y * 2 - 1) * 0.5 : -0.2;
+    for (let i = 0; i < 3; i++) fx.spawn({ kind: 3, x: p.x - e[8] * 0.8 + e[0] * sx + e[4] * sy + fx.rnd(0.05), y: p.y - e[9] * 0.8 + e[1] * sx + e[5] * sy, z: p.z - e[10] * 0.8 + e[2] * sx + e[6] * sy + fx.rnd(0.05), vx: fx.rnd(0.3), vy: 0.4 + Math.random() * 0.6, vz: fx.rnd(0.3), life: 0.8, size: [0.04, 0.02], colour: [1, 0.86, 0.5] });
+  }
   if (!capture) { levFx ??= createLevFx({ fx, sound, camera, low: () => Boolean(window.__lowPower) }); levFx.update(dt, walker.feet, walker.lift ?? 0, walker.liftV ?? 0, hands?.frame ?? null, lev.floating || kbFloat > 0); }
   if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1), inp);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks

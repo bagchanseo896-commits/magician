@@ -48,7 +48,9 @@ const WIDE = 14, PUNCH = 15;
 
 const V = () => new THREE.Vector3();
 
-export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
+export function createCleave({ air, world, ruin, fx, scene, camera, heard, grow = null, onCut = () => {} }) {
+  // (MAGICIAN: how far it reaches and how much it throws, by how far it has grown (evolve.js); as it was without)
+  const G = () => grow?.() ?? { reach: REACH, wind: 190, throw: 1, sods: 4 };
   const U = air.uniforms;
   U.uCut.value.set(0, 1, 0, -1e4); U.uCutGlow.value.set(0, SEAM_W, 0, 0);
 
@@ -121,18 +123,18 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
   // every tree it reaches shakes and sheds leaves that way, dust and blades of grass fly, and what lies loose is thrown.
   let quake = 0, gasp = 0;
   const wind = { on: false, x: 0, y: 0, z: 0, R: 0, P: 0, age: 0, trees: [], bent: [], said: 0, eye: false };
-  const WIND_FAR = 190, wr = (a) => (Math.random() - 0.5) * 2 * a;
+  const wr = (a) => (Math.random() - 0.5) * 2 * a;
   function blow() {
     Object.assign(wind, { on: true, x: post.C.x, y: post.C.y, z: post.C.z, R: 0, P: 1, age: 0, said: 0, eye: false });
     // (what stands right by the cut is thrown down by it, away from it)
     ruin?.flatten?.(wind, 13);
     wind.trees.length = 0; wind.bent.length = 0;
-    for (let t = 1; t < world.trees.length; t++) { const tree = world.trees[t]; if (!tree || tree.gone) continue; const d = Math.max(0, Math.hypot(tree.x - wind.x, tree.z - wind.z) - tree.r); if (d < 170) wind.trees.push({ d, tree }); }
+    for (let t = 1; t < world.trees.length; t++) { const tree = world.trees[t]; if (!tree || tree.gone) continue; const d = Math.max(0, Math.hypot(tree.x - wind.x, tree.z - wind.z) - tree.r); if (d < G().wind * 0.9) wind.trees.push({ d, tree }); }
   }
   function blown(dt) {
     if (!wind.on) return;
     const was = wind.R;
-    wind.age += dt; wind.R += (45 + 330 * Math.exp(-wind.age * 3.2)) * dt; wind.P = Math.max(0, 1 - wind.R / WIND_FAR);
+    wind.age += dt; wind.R += (45 + 330 * Math.exp(-wind.age * 3.2)) * dt; wind.P = Math.max(0, 1 - wind.R / G().wind);
     // (a tree it has struck is held bent over for a second, not let spring back at once)
     for (let i = wind.bent.length - 1; i >= 0; i--) { const b = wind.bent[i]; b.t -= dt; if (b.t <= 0 || b.tree.gone) { wind.bent.splice(i, 1); continue; } b.tree.shake = 1; world.treeChanged(b.tree); }
     if (wind.P <= 0) { wind.on = false; wind.bent.length = 0; return; }
@@ -151,14 +153,14 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
       if (tree.gone || !tree.clumps?.length) continue;
       tree.shake = 1; world.treeChanged(tree); wind.bent.push({ tree, t: 1.6 * Math.max(0.3, 1 - d / 170) });
       if (wind.said++ < 6) heard?.('treeShake', { x: tree.x, z: tree.z });
-      const dx = tree.x - wind.x, dz = tree.z - wind.z, l = Math.hypot(dx, dz) || 1, n = 70 + 190 * Math.max(0, 1 - d / 90);
+      const dx = tree.x - wind.x, dz = tree.z - wind.z, l = Math.hypot(dx, dz) || 1, n = (70 + 190 * Math.max(0, 1 - d / 90)) * G().throw;
       for (let q = 0; q < n; q++) {
         const [x, y, z, r] = tree.clumps[Math.floor(Math.random() * tree.clumps.length)], sp = 22 + 40 * Math.random();
         fx.spawn({ quick: true, kind: 4, x: x + wr(r), y: y + wr(r * 0.6), z: z + wr(r), vx: (dx / l) * sp + wr(6), vy: 1 + 8 * Math.random(), vz: (dz / l) * sp + wr(6), life: 2.2 + 2 * Math.random(), size: [0.13, 0.13], colour: [0.3 + 0.3 * Math.random(), 0.62, 0.12], grav: -3, drag: 0.6, rot: Math.random() * 6.283, spin: wr(11) });
       }
     }
-    if (wind.R < 130) {
-      const n = Math.min(170, 260 * (wind.R - was) / 3 * (wind.R / 20 + 0.5) * (0.35 + 0.65 * wind.P));
+    if (wind.R < G().wind * 0.68) {
+      const n = G().throw * Math.min(170, 260 * (wind.R - was) / 3 * (wind.R / 20 + 0.5) * (0.35 + 0.65 * wind.P));
       for (let q = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); q > 0; q--) {
         const a = Math.random() * 6.283, x = wind.x + Math.cos(a) * wind.R, z = wind.z + Math.sin(a) * wind.R, y = Math.max(world.ground(x, z), world.water);
         if (Math.random() < 0.45) fx.spawn({ quick: true, kind: 2, x, y: y + 0.6, z, vx: Math.cos(a) * 26, vy: 0.8 + 2.6 * Math.random(), vz: Math.sin(a) * 26, life: 1.2 + Math.random(), size: [1.1, 4.6], colour: [0.8, 0.76, 0.66], alpha: 0.2, drag: 1.3 });
@@ -225,14 +227,16 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     // (the sheet faces up, so that what is above it is what slides)
     const up = n.y < 0 ? -1 : 1, nu = tmp.copy(n).multiplyScalar(up);
     U.uCut.value.set(nu.x, nu.y, nu.z, nu.dot(eye));
-    U.uCutO.value.set(eye.x, eye.y, eye.z, REACH);
+    const REACH_ = G().reach;
+    onCut();
+    U.uCutO.value.set(eye.x, eye.y, eye.z, REACH_);
     U.uCutA.value.set(e1.x, e1.y, e1.z, theta);
     U.uCutB.value.set(e2.x, e2.y, e2.z, 0);
     seam = SEAM; since = 0; shake = 0; haze = 1;
     // (the rings: round the middle of the cut, as far off as the first thing it crossed there, in the cut's own sheet
     // tipped a little about the line of the cut, so that the eye is just over it: they hug the cut, come at the eye
     // and pass under it, and far out lie along the cut itself)
-    const mid = along(0.5, V()), hit = world.aim(eye, mid, REACH), block = ruin ? ruin.ray(eye, mid, hit.dist) : null;
+    const mid = along(0.5, V()), hit = world.aim(eye, mid, REACH_), block = ruin ? ruin.ray(eye, mid, hit.dist) : null;
     const D = Math.min(55, Math.max(9, block ?? (hit.none ? 30 : hit.dist)));
     post.C.copy(eye).addScaledVector(mid, D);
     // (the page is given the cut's own sheet, and the way to its middle: it turns each ring about the line of the cut by its own slant)
@@ -241,7 +245,7 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     // which way the halves go: down the sheet if it slopes; along the stroke if it lies flat
     const down = tmp2.set(0, -1, 0).addScaledVector(nu, nu.y);
     const slide = down.length() > 0.3 ? down.normalize() : along(1, V()).sub(along(0, V())).addScaledVector(nu, -0).normalize();
-    const r = ruin?.cleave?.({ eye, n: nu, e1, e2, theta, reach: REACH, slide }) ?? { welds: 0, pieces: 0, trees: 0 };
+    const r = ruin?.cleave?.({ eye, n: nu, e1, e2, theta, reach: REACH_, slide }) ?? { welds: 0, pieces: 0, trees: 0 };
     // (the sheet and the way down it, kept: what they were worked out in is used again below)
     const sheetN = nu.clone(), sheetWay = slide.clone();
     Object.assign(stats, r);
@@ -251,7 +255,7 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     for (let i = 0; i <= 120; i++) {
       along(i / 120, tmp);
       if (tmp.y > -0.002) continue;
-      const hit = world.aim(eye, tmp, REACH);
+      const hit = world.aim(eye, tmp, REACH_);
       if (!hit.ground || hit.water) continue;
       line.push([hit.point.x, hit.point.z]);
       world.mark(hit.point.x, hit.point.z, 0.35 + 0.004 * hit.dist, 0, 0.9);
@@ -263,13 +267,13 @@ export function createCleave({ air, world, ruin, fx, scene, camera, heard }) {
     }
     // (and the ground itself is cut: a furrow along that line, and its turf thrown up out of it in sods)
     // (a rise or the top of a hill that stood above the sheet is taken off whole, and slides: then there is no furrow, the cut is the whole face)
-    const capped = world.digs ? world.cap?.({ eye, n: sheetN, e1, e2, theta, reach: REACH, slide: sheetWay }) : false;
+    const capped = world.digs ? world.cap?.({ eye, n: sheetN, e1, e2, theta, reach: REACH_, slide: sheetWay }) : false;
     if (capped) stats.cap = capped;
     // (anywhere on the meadow: a small ravine along the line, not a piece of the land taken off; that is the hill's alone, world.onHill)
     const furrow = world.digs && !capped ? line : [];
     if (furrow.length > 1) {
       world.gash(furrow, 1.2, 1.5);
-      if (ruin?.heave) for (let i = 2; i < furrow.length; i += 4) ruin.heave(furrow[i][0], furrow[i][1], 1.1, { sods: 1, clods: 2, power: 0.5 });
+      if (ruin?.heave) for (let i = 2; i < furrow.length; i += G().sods) ruin.heave(furrow[i][0], furrow[i][1], 1.1, { sods: 1, clods: 2, power: 0.5 });
     }
     landed = { what: 'hit', welds: r.welds, pieces: r.pieces, trees: r.trees, ground: marked, p: along(0.5, V()).multiplyScalar(30).add(eye) };
   }

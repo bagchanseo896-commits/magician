@@ -14,6 +14,7 @@ const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
 import { PINCH, WHEEL, PAGE } from './hands.js';
 import { LEVITATE } from './levitate.js';
+import { GROW } from './evolve.js';
 import { NATURE } from './nature.js';
 import { pinchOf } from './steer.js';
 
@@ -27,6 +28,8 @@ export const KNOBS = [
   ['Wheel: still zone (rad)', WHEEL, 'dead', 0, 0.3, 0.01],
   ['Wheel: fine control (higher: slower for a little turn)', WHEEL, 'power', 1, 3, 0.1],
   ['Wheel direction (1: right fist down turns right)', WHEEL, 'sign', -1, 1, 2],
+  ['Cleave: tier (0 as earned, 1-3 forced)', GROW, 'force', 0, 3, 1],
+  ['Cleave: size (times its tier)', GROW, 'scale', 0.4, 1.5, 0.05],
   ['Float: lift (m for the whole picture raised)', LEVITATE, 'gain', 4, 20, 0.5],
   ['Float: highest (m)', LEVITATE, 'max', 1, 6, 0.1],
   ['Float/crouch: how squarely the palms face (1 straight)', LEVITATE, 'palm', 0.3, 0.9, 0.01],
