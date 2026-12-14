@@ -16,7 +16,7 @@ export const TKW = {
   liftTime: 0.9,  // s to rise from the pond to the hand
 };
 
-export function createTKWater({ scene, camera, world, fx, wave, T = TKW }) {
+export function createTKWater({ scene, camera, world, fx, wave, onSplash, pourTo, T = TKW }) {
   const U = { uT: { value: 0 }, uWob: { value: 0.03 } };
   const mat = new THREE.MeshStandardMaterial({ color: '#4f9fd6', roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.8, emissive: '#0c3a5e', emissiveIntensity: 0.9, depthWrite: false });
   mat.onBeforeCompile = (s) => {
@@ -45,6 +45,7 @@ export function createTKWater({ scene, camera, world, fx, wave, T = TKW }) {
     const l = landsOn(p);
     water(Math.round(36 * k), tmp.set(p.x, l.y + 0.05, p.z), 2.6 * k, 1.4);
     if (l.wet) wave?.drop?.(p.x, p.z, 0.9 * k, 0.32 * k);
+    onSplash?.(p.x, p.z);   // (MAGICIAN: where water comes down: a seed planted there is watered, nature.js)
     wave?.burst?.(0.7 * k, l.wet ? 1100 : 700, 0.4);
   };
   /** where it hangs: before the right hand in the world, or along the line through it seen, a metre off */
@@ -75,7 +76,7 @@ export function createTKWater({ scene, camera, world, fx, wave, T = TKW }) {
         if (e === 'throw') { const v = tk.vel; phase = 'flying'; vel.copy(fwd).multiplyScalar(T.throwSpeed).addScaledVector(right, v.x * 4).addScaledVector(up, 3 - v.y * 4); wave?.burst?.(0.35, 1600, 0.25); }
         else if (e === 'drop') { phase = 'flying'; vel.multiplyScalar(0.3); }
         else if (e === 'burst') { phase = 'none'; for (let i = 0; i < 70; i++) { tmp.set(rnd(1), rnd(1), rnd(1)).normalize().multiplyScalar(2.5 + R() * 2.5); fx.spawn({ kind: 3, x: pos.x, y: pos.y, z: pos.z, vx: tmp.x, vy: tmp.y + 1, vz: tmp.z, life: 0.7 + R() * 0.7, size: [0.05, 0.022], colour: [0.62, 0.84, 1], grav: -9, drag: 0.6 }); } wave?.burst?.(0.8, 2200, 0.45); }
-        else if (e === 'return') { phase = 'returning'; t = 0; to.copy(pos); wave?.burst?.(0.3, 600, 0.5); }
+        else if (e === 'return') { phase = 'returning'; t = 0; to.copy(pos); const at = pourTo?.(pos); if (at) from.copy(at); wave?.burst?.(0.3, 600, 0.5); }   // (MAGICIAN: given back over something that wants it (a seed planted), poured on that)
       }
       if (phase === 'none') { orb.visible = false; return; }
       let r = T.size, sx = 1, sy = 1, sz = 1, wob = 0.03;

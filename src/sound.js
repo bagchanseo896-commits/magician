@@ -869,6 +869,12 @@ export function createSound({ offline = 0 } = {}) {
     // (MAGICIAN: a page of the book turned: a soft dry rush)
     // (MAGICIAN: the flint struck: a sharp click of stone with a bright tick; the tinder catching: a soft low whump)
     if (what === 'flint') { play('slam', { at, gain: 0.22, rate: 2.8 }); play('glint', { at, gain: 0.16, rate: 2.2 + Math.random() * 0.4, shape: [[0, 1], [0.12, 0.001]] }); return; }
+    // (MAGICIAN: a fruit picked: a small soft pluck; squeezed till it bursts: a wet pop)
+    // (MAGICIAN: vines bursting up out of the ground: a low creak and a rush; withering: a soft dry fall)
+    if (what === 'vines') { play('slam', { at, gain: 0.3, rate: 0.55, low: 900 }); play('glint', { at, gain: 0.12, rate: 0.6, rev: true, low: 1800 }); return; }
+    if (what === 'wither') { play('glint', { at, gain: 0.1, rate: 0.5, rev: true, low: 1500 }); return; }
+    if (what === 'pick') { play('glint', { at, gain: 0.12, rate: 1.6, shape: [[0, 1], [0.08, 0.001]] }); return; }
+    if (what === 'squeeze') { play('slam', { at, gain: 0.2, rate: 1.9, low: 1400 }); return; }
     if (what === 'catch') { play('boom', { at, gain: 0.35, rate: 1.4, low: 900 }); return; }
     if (what === 'page') { play('glint', { at, gain: 0.14, rate: 0.55, rev: true, low: 2200 }); return; }
     if (what === 'grow') { play('glint', { at, gain: 0.5, rate: 1.2 + 0.15 * (o?.tier ?? 2) }); play('glint', { at: at + 0.14, gain: 0.4, rate: 1.5 + 0.15 * (o?.tier ?? 2) }); return; }

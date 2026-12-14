@@ -4,8 +4,8 @@
 
 A first-person game of finding magic in a meadow, played with your hands and body in front of a webcam.
 You start knowing one spell, Cleave. The others are not found on pages: you come to them by playing with the world.
-Stir the pond until the water answers, strike the flint by a cold campfire and fan its embers, step off the ledge on the hill's west side and let the wind catch you, or hold a hand still over a
-wilted sprout.
+Stir the pond until the water answers, strike the flint by a cold campfire and fan its embers, step off the ledge on the hill's west side and let the wind catch you, or, by the stream, pick a fruit, squeeze out
+its seed, plant it and water it (with the keyboard: hold a hand still over a wilted sprout).
 
 Built on **Small Magic v2.2.1 by Patch (MIT)**: its meadow, effects and destruction are used as they were released
 under MIT, with credit (see `LICENSE` and `LICENCE-NOTES.md`). Hand, body and head tracking come from Google's
@@ -45,6 +45,11 @@ Without `cam` it plays with the keyboard and mouse.
 | (water held) the right hand lost | It falls. | Lost for a moment (kept) |
 | A hand on a campfire, dandelions or a sprout | Play with it, until you realise its magic. | |
 | A hand brought down onto the flint by the cold campfire, lifted, again | A strike: sparks into the tinder; the third catches. Then fanned, the fire wakes. | A hand resting on the flint (strikes once) |
+| A hand closed on a fruit of the bush by the stream | Picked; held closed, squeezed until only its seed is left. | Opened before (dropped) |
+| The hand with the seed opened over the bare earth in the stones | Planted. Then water brought (Water's page) and given back or thrown on it: it grows and flowers. | Opened elsewhere (the seed falls there) |
+| Growth's page open: right index pointed, then the palm turned up | Aimed where the finger points; growth poured there. | |
+| (Growth aimed or pouring) a fist | Vines burst up there and bind it. | |
+| (Growth pouring or vines) the hand opened, facing the camera | Let go: the pour stops, the vines wither. | |
 | (put away for now: `?slash`) Right index up, pinch, draw, let go | The Cleave along the line drawn, growing with use. | |
 | L / C | Show or hide the drawn hands / the webcam picture. |
 

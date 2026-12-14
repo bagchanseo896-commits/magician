@@ -80,7 +80,7 @@ export function leanWanted(hands, ahead, busy, T = REACH) {
   if (busy || !ahead) return 0;
   let k = 0;
   for (const h of [hands.left, hands.right]) {
-    if (!h || h.shape === 'fist' || (h === hands.right && h.shape === 'point')) continue;
+    if (!h || (h.shape === 'fist' && hands.left?.shape === 'fist' && hands.right?.shape === 'fist') || (h === hands.right && h.shape === 'point')) continue;   // (MAGICIAN: one fist may reach down, a seed in it; both are the wheel's)
     k = Math.max(k, Math.min(1, Math.max(0, (h.palm.y - T.low) / 0.18)));
   }
   return k;

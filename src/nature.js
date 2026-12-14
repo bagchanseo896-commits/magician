@@ -9,6 +9,10 @@
 //           -> Wind is known (main.js tells: fell()).
 //   Growth  a wilted sprout among stones. Held over quietly (a hand kept still by it), it lifts and greens, leaves
 //           open, and at the last a flower. -> Growth is known.
+//           MAGICIAN, from the owner, with the webcam's hands in the world (byHand): by the stream, a fruit bush and a
+//           ring of stones round bare earth. A fruit closed in a hand is picked; held closed, it is squeezed until a
+//           seed is left in the hand; the hand opened over the earth plants it; water brought to it (Water, moved by
+//           the hand: tkwater.js) and poured or thrown on it, it sprouts, grows and flowers. -> Growth is known.
 // The same as the water each time: touched where a hand's index tip is as seen (or the middle of the view with the
 // mouse held), a measure of play that only fills as it is played with in its own way and fades when left, the
 // world answering more as it fills, and the realisation: it gathers into a light before the eyes and bursts.
@@ -20,7 +24,7 @@ import { SPELLS } from './spells.js';
 export const SPOTS = [
   { key: 'fire', x: -4.5, z: 17.5, r: 1.6, way: 'fast', colour: [1, 0.55, 0.18] },
   { key: 'wind', x: -13.5, z: 72, r: 2.8, way: 'fall', colour: [0.88, 1, 0.94] },   // (MAGICIAN: under the ledge: found by falling from it, main.js)
-  { key: 'growth', x: -7.5, z: 24, r: 1.4, way: 'still', colour: [0.55, 1, 0.35] },
+  { key: 'growth', x: 5.5, z: 10.5, r: 1.4, way: 'still', colour: [0.55, 1, 0.35] },   // (MAGICIAN: by the stream now, for the water)
 ];
 export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 18, stillBelow: 0.35, slack: 1.2 };
 /** MAGICIAN: the flint by the campfire: where it lies (from the fire's middle, m), how near a hand coming down counts as
@@ -37,7 +41,12 @@ export function gainOf(way, moved, dt, T = NATURE) {
   return moved / Math.max(dt, 1e-3) < T.stillBelow ? T.perStill * dt : 0;
 }
 
-export function createNature({ scene, world, camera, fx, spells, onRealize, sound, spots = SPOTS }) {
+/** MAGICIAN: the fruit, by hand: how near a closed hand must be to take a fruit or a seed (m), how long it is squeezed
+ *  before the seed is left (s), how near the earth's middle a seed let go is planted (m), how near water must come to
+ *  it (m), how long it takes to grow once watered (s), and how soon a picked fruit is back on the bush (s) */
+export const FRUIT = { take: 0.28, squeeze: 1.0, plant: 0.8, wet: 1.4, grow: 5, back: 6 };
+
+export function createNature({ scene, world, camera, fx, spells, onRealize, sound, byHand = false, spots = SPOTS }) {
   const rnd = (a) => (Math.random() - 0.5) * 2 * a;
   const y0 = (x, z) => world.ground(x, z);
   const lambert = (c, e = 0.45) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: e });   // (lit a little from within: unlit Lambert reads black in this light)
@@ -45,7 +54,7 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
   for (const p of places) {
     p.root.position.set(p.x, y0(p.x, p.z), p.z); scene.add(p.root); build(p);
     // (the long grass and flowers cleared about the campfire and the sprout, so they are seen)
-    if (p.key !== 'wind') world.bare?.(p.x, p.z, p.key === 'fire' ? 1.3 : 0.9);
+    if (p.key !== 'wind') world.bare?.(p.x, p.z, p.key === 'fire' ? 1.3 : byHand ? 2.4 : 0.9);
   }
 
   function build(p) {
@@ -78,6 +87,18 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
       p.leaves = [-1, 1].map((s) => { const l = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6).scale(1, 0.25, 0.5), p.leafMat); l.position.set(0.08 * s, 0.22, 0); p.sprout.add(l); return { l, s }; });
       p.bud = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6).scale(0.8, 1.3, 0.8), p.budMat); p.bud.position.y = 0.52; p.sprout.add(p.bud);
       p.petals = Array.from({ length: 6 }, (_, k) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6).scale(1, 0.2, 0.55), lambert('#ffd0e8', 0.25)); m.visible = false; p.sprout.add(m); return { m, a: (k / 6) * 6.283 }; });
+      if (byHand) {
+        // (MAGICIAN: bare earth in the ring, nothing growing yet; a fruit bush beside it; a seed, unseen until squeezed out)
+        p.sprout.visible = false; p.way = 'hand'; p.watered = false; p.planted = false;
+        const earth = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18).rotateX(-Math.PI / 2), lambert('#5a3d26', 0.2)); earth.position.y = 0.025; p.root.add(earth);
+        p.bush = new THREE.Group(); p.bush.position.set(1.35, 0, 0.9); p.root.add(p.bush);
+        const leafy = lambert('#3f7a2a', 0.35);
+        for (const [x, y, z, r] of [[0, 0.45, 0, 0.42], [0.25, 0.75, 0.1, 0.34], [-0.22, 0.8, -0.05, 0.32], [0.05, 1.05, -0.1, 0.28]]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafy); m.position.set(x, y, z); p.bush.add(m); }
+        const red = new THREE.MeshLambertMaterial({ color: '#d8302a', emissive: '#d8302a', emissiveIntensity: 0.55 });
+        p.fruits = [[-0.3, 1.05, 0.28], [0.32, 1.12, 0.3], [0.02, 1.3, 0.22], [0.42, 0.85, -0.18]].map((at) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), red); m.position.fromArray(at); p.bush.add(m); return { m, home: new THREE.Vector3().fromArray(at), state: 'on', hand: -1, sq: 0, back: 0, vy: 0 }; });
+        p.seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6).scale(0.8, 0.6, 1.2), lambert('#7a5530', 0.4)); p.seed.visible = false; scene.add(p.seed);
+        p.seedState = 'none'; p.seedHand = -1;
+      }
     }
   }
 
@@ -100,10 +121,14 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
     touchRight: false,
     touchMouse: false,
     /** the middle of the view is on one of the places, not yet known (a mouse press there plays, main.js) */
+    /** MAGICIAN: water come down at (x, z) (poured, thrown, burst): a seed planted near it is watered */
+    water(x, z) { for (const p of places) if (p.way === 'hand' && p.planted && !p.watered && Math.hypot(x - p.x, z - p.z) < FRUIT.wet) { p.watered = true; p.play = Math.max(p.play, 0.02); sound?.cue?.('catch'); for (let i = 0; i < 30; i++) fx.spawn({ kind: 3, x: p.x + rnd(0.3), y: p.root.position.y + 0.1, z: p.z + rnd(0.3), vy: 0.6 + Math.random(), life: 0.9, size: [0.1, 0.03], colour: [0.6, 1, 0.4] }); } },
+    /** MAGICIAN: the fruit place, for checks */
+    get fruitPlace() { return places.find((p) => p.way === 'hand') ?? null; },
     /** MAGICIAN: the wind has caught a fall from the ledge and set them down: Wind is known (its light gathers) */
     fell() { const p = places.find((q) => q.key === 'wind'); if (p && p.phase === 'play' && !spells.known.includes(p.i)) { p.phase = 'rising'; p.t = 0; for (const c of p.clocks) c.full = 0; } },
     onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack)); },
-    update(dt, touches) {
+    update(dt, touches, hand3 = null) {
       api.touchRight = false; api.touchMouse = false;
       // (MAGICIAN: a hand in the world gives what it is in (reach.js); a finger pointed only without one)
       const pts = (touches ?? []).slice(0, 2).map((s) => ({ s, g: s ? (s.hit !== undefined ? (s.hit ? s.hit.point.clone() : null) : groundAt(s.x, s.y)) : null }));
@@ -131,6 +156,7 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
           continue;
         }
         if (p.way === 'fall') continue;   // (no hand finds it)
+        if (p.way === 'hand') { byHands(p, dt, hand3); continue; }
         let touched = null;
         for (const { s, g } of pts) if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { touched = g; if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; break; }
         if (!touched) { p.last = null; p.play = Math.max(0, p.play - NATURE.fade * dt); continue; }
@@ -143,6 +169,63 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
       }
     },
   };
+
+  // ---- MAGICIAN: the fruit, the seed and the earth, by the hands in the world ----
+  const palmAt = [new THREE.Vector3(), new THREE.Vector3()], fw = new THREE.Vector3();
+  function byHands(p, dt, h) {
+    const base = p.root.position, held = [null, null];
+    for (const f of p.fruits) if (f.state === 'held') held[f.hand] = f;
+    if (p.seedState === 'held') held[p.seedHand] = 'seed';
+    for (let k = 0; k < 2; k++) {
+      const on = Boolean(h?.on?.[k]), fist = on && h.shape?.[k] === 'fist';
+      if (on) palmAt[k].copy(h.pts[k][0]).add(h.pts[k][9]).multiplyScalar(0.5);
+      const H = held[k];
+      if (H === 'seed') {
+        if (fist) { p.seed.position.copy(palmAt[k]); continue; }
+        // (opened, or the hand gone: the seed falls where it is; over the earth, it is planted)
+        const x = on ? palmAt[k].x : p.seed.position.x, z = on ? palmAt[k].z : p.seed.position.z;
+        if (Math.hypot(x - p.x, z - p.z) < FRUIT.plant) { p.seedState = 'planted'; p.planted = true; p.seed.position.set(p.x, base.y + 0.03, p.z); sound?.cue?.('flint'); for (let i = 0; i < 12; i++) fx.spawn({ kind: 4, x: p.x + rnd(0.15), y: base.y + 0.05, z: p.z + rnd(0.15), vx: rnd(0.5), vy: 0.6, vz: rnd(0.5), life: 0.6, size: [0.03, 0.03], colour: [0.4, 0.28, 0.16], grav: -6 }); }
+        else { p.seedState = 'ground'; p.seed.position.set(x, world.ground(x, z) + 0.02, z); }
+        continue;
+      }
+      if (H) {
+        if (fist) {
+          // (held closed: squeezed; juice runs, and at the last it bursts and the seed is left)
+          H.sq += dt; H.m.position.copy(palmAt[k]); const s = 1 - 0.45 * Math.min(1, H.sq / FRUIT.squeeze); H.m.scale.set(1 + (1 - s) * 0.8, s, 1 + (1 - s) * 0.8);
+          if (Math.random() < dt * 25) fx.spawn({ kind: 3, x: palmAt[k].x + rnd(0.04), y: palmAt[k].y - 0.04, z: palmAt[k].z + rnd(0.04), vy: -0.6, life: 0.5, size: [0.03, 0.03], colour: [0.85, 0.12, 0.1], grav: -6 });
+          if (H.sq >= FRUIT.squeeze) {
+            H.state = 'gone'; H.m.visible = false; H.back = FRUIT.back; p.seedState = 'held'; p.seedHand = k; p.seed.visible = true; p.seed.position.copy(palmAt[k]);
+            for (let i = 0; i < 26; i++) fx.spawn({ kind: 3, x: palmAt[k].x, y: palmAt[k].y, z: palmAt[k].z, vx: rnd(1.4), vy: 0.5 + Math.random(), vz: rnd(1.4), life: 0.6, size: [0.035, 0.03], colour: [0.9, 0.15, 0.12], grav: -7 });
+            sound?.cue?.('squeeze');
+          }
+        } else { H.state = 'ground'; H.sq = 0; H.m.scale.setScalar(1); H.vy = 0; }   // (opened before it was squeezed: dropped)
+        continue;
+      }
+      if (!fist) continue;
+      // (a closed hand at a fruit on the bush or on the ground takes it; at the seed on the ground, takes that)
+      for (const f of p.fruits) {
+        if (f.state !== 'on' && f.state !== 'ground') continue;
+        f.m.getWorldPosition(fw);
+        if (fw.distanceTo(palmAt[k]) < FRUIT.take) { if (f.m.parent !== scene) scene.attach(f.m); f.state = 'held'; f.hand = k; f.sq = 0; sound?.cue?.('pick'); break; }
+      }
+      if (p.seedState === 'ground' && p.seed.position.distanceTo(palmAt[k]) < FRUIT.take) { p.seedState = 'held'; p.seedHand = k; }
+    }
+    // (fruit dropped falls to the ground and lies; a fruit taken is back on the bush a while later)
+    for (const f of p.fruits) {
+      if (f.state === 'ground') { const g = world.ground(f.m.position.x, f.m.position.z) + 0.05; if (f.m.position.y > g) { f.vy -= 9.8 * dt; f.m.position.y = Math.max(g, f.m.position.y + f.vy * dt); } }
+      if (f.state === 'gone' && (f.back -= dt) <= 0) { p.bush.attach(f.m); f.m.position.copy(f.home); f.m.scale.setScalar(1); f.m.visible = true; f.state = 'on'; }
+    }
+    // (watered: it comes up and grows, by itself, to its flower; then it is known)
+    if (p.watered) {
+      p.sprout.visible = true; p.seed.visible = false;
+      p.play = Math.min(1, p.play + dt / FRUIT.grow);
+      if (Math.random() < dt * 10) fx.spawn({ kind: 3, x: p.x + rnd(0.3), y: base.y + 0.1, z: p.z + rnd(0.3), vy: 0.5 + 0.8 * Math.random(), life: 0.9, size: [0.08, 0.03], colour: [0.6, 1, 0.4] });
+      if (p.play >= 1) { p.phase = 'rising'; p.t = 0; p.at = base.clone(); }
+    } else {
+      // (the fruit glints now and then, so it is found)
+      if (Math.random() < dt * 1.2) { const f = p.fruits[Math.floor(Math.random() * p.fruits.length)]; if (f.state === 'on') { f.m.getWorldPosition(fw); fx.spawn({ kind: 3, x: fw.x, y: fw.y + 0.05, z: fw.z, vy: 0.2, life: 0.5, size: [0.06, 0.02], colour: [1, 0.8, 0.7] }); } }
+    }
+  }
 
   // ---- MAGICIAN: a strike of the flint: a crack, sparks off it into the tinder; the third, it catches ----
   function strike(p, fl) {
@@ -170,7 +253,8 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
       for (const c of p.clocks) { c.full = Math.min(1, c.full + dt * 0.25); c.head.scale.setScalar(0.25 + 0.75 * c.full); c.g.rotation.x = 0.06 * Math.sin(performance.now() / 700 + c.h * 30); }
     } else {
       const g = p.phase === 'play' ? p.play : 1;
-      p.sprout.rotation.z = (1 - g) * 0.7;   // bent over, then upright
+      if (p.way === 'hand') p.sprout.scale.setScalar(0.15 + 0.85 * Math.min(1, g * 1.5));   // (by hand: it comes up out of the earth)
+      p.sprout.rotation.z = (1 - g) * 0.7 * (p.way === 'hand' ? 0 : 1);   // bent over, then upright
       p.stemMat.color.setRGB(0.54 - 0.25 * g, 0.54 + 0.2 * g, 0.29 - 0.1 * g); p.stemMat.emissive.copy(p.stemMat.color).multiplyScalar(0.45);
       p.leafMat.color.copy(p.stemMat.color);
       for (const { l, s } of p.leaves) { l.rotation.z = s * (-0.9 + 1.3 * g); l.scale.setScalar(0.8 + 0.8 * g); }

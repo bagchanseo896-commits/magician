@@ -46,6 +46,8 @@ import { createHand3D } from './hand3d.js';
 import { createBook3D } from './book3d.js';
 import { createTK } from './tk.js';
 import { createTKWater } from './tkwater.js';
+import { createVines } from './vines.js';
+import { palmUp } from './levitate.js';
 import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
@@ -324,10 +326,10 @@ growMark?.(evolve.tier);
 window.__grow = GROW;
 const cleave = staff && !duelling && SLASH ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o), grow: () => evolve.m, onCut: () => evolve.cut() }) : null;
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), onSplash: (p, w, dt) => window.__play?.splash(p, w, dt), blocked: () => (window.__play?.phase === 'play' && window.__play.onWater?.()) || Boolean(window.__nature?.onPlace()) }) : null;
-if (spells) window.__spells = spells;
+if (spells) { window.__spells = spells; window.__SPELLS = SPELLS; }
 spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
-const hands = spells ? createHands({ camera, spellKey: () => { const k = (window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key; return k === 'water' && window.__tk ? null : k; } }) : null;
+const hands = spells ? createHands({ camera, spellKey: () => { const k = (window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key; return (k === 'water' && window.__tk) || (k === 'growth' && window.__growSpell) ? null : k; } }) : null;
 if (hands && q.has('demo')) hands.use(demoSource());
 if (hands && q.has('cam')) import('./camera.js').then((m) => m.webcamSource().then((s) => hands.use(s))).catch((e) => console.warn('no webcam source:', e));
 const book = createBook(document.body);
@@ -343,7 +345,7 @@ const pagesWay = q.has('pages');
 const found = spells ? createDiscovery({ scene, world, camera, spells, walker, places: pagesWay ? undefined : [], onTeach: (spell) => book.teach(spell), onLeave: () => book.untaught(), onFound: (spell) => book.learned(spell) }) : null;
 const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__play = play;
-const nature = play ? createNature({ scene, world, camera, fx, spells, sound: { cue: (...a) => sound?.cue(...a) }, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
+const nature = play ? createNature({ scene, world, camera, fx, spells, byHand: q.has('cam') && !capture && !q.has('nohands3d'), sound: { cue: (...a) => sound?.cue(...a) }, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__nature = nature;
 let touch = null, wave = null;   // (MAGICIAN: made once the sound is there, below)
 if (play && SLASH) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
@@ -457,10 +459,19 @@ window.__ambience = ambience;
 if (play && hands) { wave = createWave({ renderer, air, world, camera, scene, fx, sound, onPlay: (k) => play.boost?.(k) }); window.__wave = wave; }
 // (MAGICIAN: Water, the spell, with the webcam: the water moved by the hand (tk.js, tkwater.js); the page has to be open)
 const tk = wave && q.has('cam') && !capture ? createTK() : null;
-const tkw = tk ? createTKWater({ scene, camera, world, fx, wave }) : null;
+const tkw = tk ? createTKWater({ scene, camera, world, fx, wave, onSplash: (x, z) => nature?.water?.(x, z),
+  // (given back within reach of a seed planted (nature.js), it is poured on the seed and not into the pond)
+  pourTo: (at) => { const p = nature?.fruitPlace; return p?.planted && !p.watered && Math.hypot(at.x - p.x, at.z - p.z) < 2.2 ? new THREE.Vector3(p.x, world.ground(p.x, p.z) + 0.05, p.z) : null; } }) : null;
 if (tk) { window.__tk = tk; window.__tkw = tkw; }
 const tkLift = new THREE.Vector3(), tkPalm = new THREE.Vector3(), tkDir = new THREE.Vector3();
-const tkBusy = () => Boolean(tk && (tk.state === 'held' || tkw.active));
+const tkBusy = () => Boolean((tk && (tk.state === 'held' || tkw.active)) || (grow && grow.stage !== 'idle'));
+// (MAGICIAN: Growth, the spell, with the webcam: its page open, the right index pointed (held a moment) aims it, the view
+//  turning toward the finger; then the palm turned up pours growth where it is aimed, a fist binds there with vines,
+//  and the hand opened lets go of either. GROWH: how long each is held before it counts (s), how squarely up the palm)
+const GROWH = { aim: 0.3, up: 0.45, turn: 0.2, fist: 0.25, open: 0.2, lost: 0.5 };
+const grow = tk ? { stage: 'idle', t: 0, lost: 0, cool: 0, vines: createVines({ scene, world, fx, sound: { cue: (...a) => sound?.cue(...a) } }) } : null;
+if (grow) window.__growSpell = grow;
+const growDir = new THREE.Vector3();
 // (the lessons for it, each until it is done once, in the book's own words)
 const tkHint = (() => {
   if (!tk) return null;
@@ -645,15 +656,48 @@ function tick(dt) {
     walker.leanDrop = REACH.drop; walker.leanTilt = REACH.tilt; walker.leanAhead = REACH.forward;
     if (!f.right && !f.left && mouseHeld) t.push({ x: 0.5, y: 0.5, mouse: true });
     play.update(dt, t);
-    nature?.update(dt, t);
+    nature?.update(dt, t, hands3d ? { pts: handPts, on: handOn, shape: [f.left?.shape, f.right?.shape] } : null);
     touch?.update(dt, t.filter((s) => !s.mouse));
     // (the water: each hand's index tip and shape; the left one even as a fist, to squeeze what it holds)
     // (floating or crouching by the palms, the hands are not in the water; the left hand turning a page is not either)
     // (a hand in the water is seen through it)
     hand3d?.wet(Boolean(t.some((s) => s.hit?.water)));
+    if (grow) {
+      const r = f.right, open = spells.key === 'growth', g = grow;
+      g.cool = Math.max(0, g.cool - dt);
+      const up = r?.pts ? palmUp(r.pts, 'right') ?? 0 : 0, shape = r?.shape;
+      const hold = (cond) => { g.t = cond ? g.t + dt : 0; return g.t; };
+      g.lost = r ? 0 : g.lost + dt;
+      const end = () => { if (g.stage === 'grow') spells.release(); if (g.stage === 'bind') g.vines.release(); g.stage = 'idle'; g.t = 0; g.cool = 0.4; };
+      if (!open && g.stage !== 'idle') end();
+      if (g.stage === 'idle') { if (open && !g.cool && !tkBusy() && hold(shape === 'point') >= GROWH.aim) { g.stage = 'aim'; g.t = 0; } }
+      else if (g.lost > GROWH.lost) end();
+      else {
+        // (aimed by the hand: the view turns slowly toward where it is held, as with the other spells)
+        const at = g.stage === 'aim' ? r?.tip : g.stage === 'grow' ? r?.palm : null;   // (bound, the view stays on the vines)
+        if (at) { const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.06); inp.look.x += dz(at.x - 0.5) * 2.2 * dt; inp.look.y += dz(at.y - 0.45) * 1.6 * dt; }
+        camera.getWorldDirection(growDir); const hit = world.aim(camera.position, growDir, 34);
+        if (g.stage === 'aim') {
+          if (!hit.none && Math.random() < dt * 14) fx.spawn({ kind: 3, x: hit.point.x + (Math.random() - 0.5) * 0.8, y: hit.point.y + 0.1, z: hit.point.z + (Math.random() - 0.5) * 0.8, vy: 0.6, life: 0.6, size: [0.1, 0.03], colour: [0.55, 1, 0.35] });
+          if (up > GROWH.up) { if (hold(true) >= GROWH.turn) { g.stage = 'grow'; g.t = 0; spells.press(); } }
+          else if (shape === 'fist') { if (hold(true) >= GROWH.fist && !hit.none) { g.stage = 'bind'; g.t = 0; g.vines.bind(hit.point); } }
+          else hold(false);
+        } else if (g.stage === 'grow') {
+          if (shape === 'fist') { if (hold(true) >= GROWH.fist && !hit.none) { spells.release(); g.stage = 'bind'; g.t = 0; g.vines.bind(hit.point); } }
+          else if (up < 0.15 && shape === 'open') { if (hold(true) >= GROWH.open) end(); }
+          else hold(false);
+        } else if (g.stage === 'bind') {
+          if (shape === 'open') { if (hold(true) >= GROWH.open) end(); } else hold(false);
+        }
+      }
+    }
+    grow?.vines.update(dt);
     if (tk) {
       const open = spells.key === 'water';
-      const canLift = (tip) => { tkDir.set(tip.x * 2 - 1, -(tip.y * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize(); const h = world.aim(camera.position, tkDir, 30); if (h.water && h.dist < 30) { tkLift.copy(h.point); return true; } return false; };
+      const canLift = (tip) => { tkDir.set(tip.x * 2 - 1, -(tip.y * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize(); const h = world.aim(camera.position, tkDir, 30); if (h.water && h.dist < 30) { tkLift.copy(h.point); return true; }
+        // (MAGICIAN: just off the water's edge, a narrow stream seen from the side: the nearest water within a metre will do)
+        if (h.ground && h.dist < 30) for (const r of [0.5, 1.0]) for (let k = 0; k < 8; k++) { const x = h.point.x + Math.cos(k * 0.785) * r, z = h.point.z + Math.sin(k * 0.785) * r; if (world.ground(x, z) < world.water) { tkLift.set(x, world.water, z); return true; } }
+        return false; };
       const ev = tk.step(dt, f, { open, canLift });
       if (ev.includes('lift')) tkw.lift(tkLift);
       tkw.update(dt, tk, ev, handOn[1] && f.right ? tkPalm.copy(handPts[1][0]).add(handPts[1][9]).multiplyScalar(0.5) : null, f.right?.palm ?? null);
