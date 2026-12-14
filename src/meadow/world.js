@@ -26,16 +26,34 @@ const STEPS = [[-0.9, 6.3], [-0.4, 5.2], [0.1, 4.2], [0.5, 3.2], [0.9, 2.3]];
 
 function along(line) {
   const seg = line.slice(1).map(([x1, z1], i) => { const [x0, z0] = line[i], dx = x1 - x0, dz = z1 - z0; return { x0, z0, dx, dz, l2: dx * dx + dz * dz }; });
-  // (asked a few hundred thousand times as the ground is made: squares compared, and one root taken at the end)
-  return (x, z) => {
-    let best = 1e18;
-    for (let i = 0; i < seg.length; i++) {
+  // (asked a few hundred thousand times as the ground is made: squares compared, and one root taken at the end.
+  //  MAGICIAN: and asked every frame of the ground under what the Cleave cut away: the segments are taken in runs of
+  //  ten, each with its box, and a run whose box is no nearer than the nearest found is passed over; the nearest box
+  //  first. The answer is the same to the last digit)
+  const RUN = 10, runs = [];
+  for (let a = 0; a < seg.length; a += RUN) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = a; i < Math.min(seg.length, a + RUN); i++) { const s = seg[i]; x0 = Math.min(x0, s.x0, s.x0 + s.dx); x1 = Math.max(x1, s.x0, s.x0 + s.dx); z0 = Math.min(z0, s.z0, s.z0 + s.dz); z1 = Math.max(z1, s.z0, s.z0 + s.dz); }
+    runs.push({ a, b: Math.min(seg.length, a + RUN), x0, x1, z0, z1 });
+  }
+  const box = new Float64Array(runs.length);
+  const near = (best, r) => {
+    for (let i = r.a; i < r.b; i++) {
       const s = seg[i];
-      let t = ((x - s.x0) * s.dx + (z - s.z0) * s.dz) / s.l2;
+      let t = ((x_ - s.x0) * s.dx + (z_ - s.z0) * s.dz) / s.l2;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const ex = x - s.x0 - s.dx * t, ez = z - s.z0 - s.dz * t, d2 = ex * ex + ez * ez;
+      const ex = x_ - s.x0 - s.dx * t, ez = z_ - s.z0 - s.dz * t, d2 = ex * ex + ez * ez;
       if (d2 < best) best = d2;
     }
+    return best;
+  };
+  let x_ = 0, z_ = 0;
+  return (x, z) => {
+    x_ = x; z_ = z;
+    let first = 0;
+    for (let k = 0; k < runs.length; k++) { const r = runs[k], ex = x < r.x0 ? r.x0 - x : x > r.x1 ? x - r.x1 : 0, ez = z < r.z0 ? r.z0 - z : z > r.z1 ? z - r.z1 : 0; box[k] = ex * ex + ez * ez; if (box[k] < box[first]) first = k; }
+    let best = near(1e18, runs[first]);
+    for (let k = 0; k < runs.length; k++) if (k !== first && box[k] < best) best = near(best, runs[k]);
     return Math.sqrt(best);
   };
 }
@@ -135,9 +153,20 @@ export async function createWorld({ air, scene, say, turn }) {
     return best === null ? null : [best, yb];
   };
   // (the top of whatever of it is at a place, for feet at a height: nothing where there is none, or where it is overhead and can be walked under)
+  // (MAGICIAN: a body's reach on the map: its blocks' corners where it lies; kept while it rests, worked out once a
+  //  frame while it moves. What is not under a place is not asked about it)
+  let slideFrame = 0;
+  const reachOf = (oc, o) => {
+    if (o._reach && (o.rest ? true : o._reachAt === slideFrame)) return o._reach;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const bl of o.blocks) for (const [x, z] of bl.some) { capV.set(x, oc.planeAt(x, z), z).applyMatrix4(o.M); if (capV.x < x0) x0 = capV.x; if (capV.x > x1) x1 = capV.x; if (capV.z < z0) z0 = capV.z; if (capV.z > z1) z1 = capV.z; }
+    const r = Math.hypot((x1 - x0) / 2, (z1 - z0) / 2) + 3 * DCELL;
+    o._reach = x0 === Infinity ? { x: 0, z: 0, r2: -1 } : { x: (x0 + x1) / 2, z: (z0 + z1) / 2, r2: r * r }; o._reachAt = slideFrame;
+    return o._reach;
+  };
   const capTop = (x, z, y) => {
     let best = null;
-    for (const cp of caps) for (const bd of cp.bodies) { const r = bodyTop(bd, x, z); if (!r || (y !== undefined && r[1] > y + 1.8)) continue; if (best === null || r[0] > best) best = r[0]; }
+    for (const cp of caps) for (const bd of cp.bodies) { if (cp.phase !== 'hang') { const q = reachOf(cp, bd); if ((x - q.x) ** 2 + (z - q.z) ** 2 > q.r2) continue; } const r = bodyTop(bd, x, z); if (!r || (y !== undefined && r[1] > y + 1.8)) continue; if (best === null || r[0] > best) best = r[0]; }
     return best;
   };
   // (a block's shape, from its columns: a top, an underside, and at its edges the top brought down to the underside over one cell)
@@ -1078,6 +1107,10 @@ export async function createWorld({ air, scene, say, turn }) {
      */
     slide(dt, real, fx, heave) {
       let moving = 0;
+      // (MAGICIAN: each place under a moving body was asked of every other body's top, so the more the Cleave had cut,
+      //  the longer each frame (100 ms and more, a stutter). Now only of the bodies whose ground it is over: each body's
+      //  reach, its blocks' corners where it lies, kept while it rests and worked out once a frame while it moves)
+      slideFrame = (slideFrame + 1) % 1e9;
       const at = (v, o) => Math.floor(((v - o) / MAP.size) * DN);
       const dust = (x, y, z, n, big) => { if (fx) for (let i = 0; i < n; i++) fx.spawn({ kind: 2, x: x + fx.rnd(1.5), y: y + 0.3, z: z + fx.rnd(1.5), vx: fx.rnd(2), vy: 0.6 + 1.6 * Math.random(), vz: fx.rnd(2), life: 1.6 + 1.4 * Math.random(), size: big ? [1.8, 7] : [1.2, 4.5], colour: [0.5, 0.4, 0.3], alpha: 0.38, drag: 0.85 }); };
       for (const cp of [...caps]) {
@@ -1107,7 +1140,7 @@ export async function createWorld({ air, scene, say, turn }) {
             capV.set(x, cp.planeAt(x, z), z).applyMatrix4(bd.M);
             const X = capV.x, Y = capV.y, Z = capV.z, ci = at(X, MAP.x0), cj = at(Z, MAP.z0);
             let g = Math.max(ground(X, Z), WATER - 0.4), slick = ci >= 0 && cj >= 0 && ci < DN && cj < DN && bareMap[cj * DN + ci] > 0.5, other = null;
-            for (const oc of caps) { if (oc.phase === 'hang') continue; for (const o of oc.bodies) { if (o === bd || (!o.rest && o.rank >= bd.rank)) continue; const r = bodyTop(o, X, Z, true); if (r && r[0] > g) { g = r[0]; slick = true; other = o; } } }
+            for (const oc of caps) { if (oc.phase === 'hang') continue; for (const o of oc.bodies) { if (o === bd || (!o.rest && o.rank >= bd.rank)) continue; const q = reachOf(oc, o); if ((X - q.x) ** 2 + (Z - q.z) ** 2 > q.r2) continue; const r = bodyTop(o, X, Z, true); if (r && r[0] > g) { g = r[0]; slick = true; other = o; } } }
             // (a block does not climb another block, though it will go a metre up the land: what of one stands over its
             // underside is a wall to it while it is coming at it. Two that have just parted go the same way, and are not)
             if (g > Y + (other ? 0.35 : 1.0)) { if ((X - bd.p1.x) * (bd.v[0] - (other ? other.v[0] : 0)) + (Z - bd.p1.z) * (bd.v[1] - (other ? other.v[1] : 0)) > 0.02) hits++; continue; }

@@ -3,12 +3,13 @@
 // gets back the hands' 21 points or the body's 33; the page never waits for it, so the game draws at its own pace.
 // Two of these run side by side (?role=hand and ?role=pose), each with its own model, so the body never holds up the
 // hands: one worker doing both took the body's time on every other picture, and the hands came half as often.
-// Where each runs (?track=): by default the hands on the CPU and the body on the GPU, which the game is drawing on
-// (measured on the owner's laptop: hands 27 ms on the CPU against 43-49 ms on the busy GPU); 'gpu' both there; 'cpu'
-// both on the CPU.
+// Where each runs (?track=): by default both on the CPU. On the GPU, which the game is drawing on, each answer is read
+// back from it (glReadPixels), and the game's frames waited behind those reads: traced, 4.4 s of them in 4 s with the
+// Cleave cutting, frames of 50-120 ms. (Hands were already on the CPU: 27 ms there against 43-49 ms on the busy GPU.)
+// 'handcpu' puts the body back on the GPU; 'gpu' both there.
 // MediaPipe Tasks Vision (Google, Apache-2.0; see LICENSE and NOTICE here), the module build of its wasm.
 const here = new URL(import.meta.url), base = new URL('./', import.meta.url).href;
-const ROLE = here.searchParams.get('role') ?? 'hand', TRACK = here.searchParams.get('track') ?? 'handcpu';
+const ROLE = here.searchParams.get('role') ?? 'hand', TRACK = here.searchParams.get('track') ?? 'cpu';
 const DELEGATE = ROLE === 'hand' ? (TRACK === 'gpu' ? 'GPU' : 'CPU') : TRACK === 'cpu' ? 'CPU' : 'GPU';
 let task = null, lightAt = -1e9, light = null;
 const lc = new OffscreenCanvas(32, 24), lg = lc.getContext('2d', { willReadFrequently: true });

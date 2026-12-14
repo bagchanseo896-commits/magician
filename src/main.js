@@ -548,6 +548,7 @@ function tick(dt) {
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
   if ((walker.lift ?? 0) > 0.1) inp.jump = false;   // (floating: no jump off the air)
   walker.update(dt * (cleave?.pace ?? 1), inp);
+  fx.budget = window.__lowPower ? 0.5 : 1;
   if (!capture) { levFx ??= createLevFx({ fx, sound, camera, low: () => Boolean(window.__lowPower) }); levFx.update(dt, walker.feet, walker.lift ?? 0, walker.liftV ?? 0, hands?.frame ?? null, lev.floating || kbFloat > 0); }
   if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1), inp);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks
@@ -621,6 +622,8 @@ function tick(dt) {
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
   post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
+  // (MAGICIAN: the pieces' physics, on the GPU, sent after the picture: see ruin.step)
+  ruin?.step?.();
 }
 
 // (the measuring tools were written for a figure seen from behind: these are the same handles on one seen from within)

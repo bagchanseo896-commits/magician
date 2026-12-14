@@ -195,8 +195,19 @@ export function createFx(air) {
     /** A place every mark is drawn to: { x, y, z, pull, swirl, kill, range }, or null. */
     attract: null,
     get count() { return light.n + soft.n + gale.n; },
+    /** (light marks, soft ones (smoke, leaves), and a blast's) */
+    get counts() { return [light.n, soft.n, gale.n]; },
     /** One mark. kind: see the head of this file. */
-    spawn(o) { (o.quick ? gale : o.kind === 2 || o.kind === 4 ? soft : light).add(o); },
+    /** (MAGICIAN: how many big soft marks may be out at once, 1 the most. The Cleave cut again and again put out
+     *  thousands of leaves and puffs of dust metres wide, each drawn over what is behind it: the frames that went
+     *  over 25 ms were the ones with 5800 of them out against 2900 in the rest. Past a third of the pool's room
+     *  (times this) fewer are let out, and none past two thirds: the first of a burst still all go. On battery: 0.5) */
+    budget: 1,
+    spawn(o) {
+      const pool = o.quick ? gale : o.kind === 2 || o.kind === 4 ? soft : light;
+      if (pool !== light) { const lo = pool.cap * 0.33 * this.budget, hi = pool.cap * 0.66 * this.budget; if (pool.n > lo && (pool.n >= hi || Math.random() < (pool.n - lo) / (hi - lo))) return; }
+      pool.add(o);
+    },
     /** dt: the world's time. quick: the time for what was spawned `quick` (the same, unless something has slowed the world that does not slow them). */
     update(dt, quick = dt) { const w = U.uWind.value; light.update(dt, w.x * w.z * 6, w.y * w.z * 6, this.attract); soft.update(dt, w.x * w.z * 6, w.y * w.z * 6, this.attract); gale.update(quick, w.x * w.z * 6, w.y * w.z * 6, this.attract); },
   };

@@ -392,7 +392,7 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
   let holeAt = null, holeFar = Infinity;
   const holding = () => { let n = 0; for (let k = 0; k < cap.length; k++) if (cap[k]) n++; return n; };
   // (asleep: nothing has moved for a while, so the physics is not stepped. `wake()` at anything that could move a piece.)
-  let quiet = 0, asleep = false, stir = 0;
+  let quiet = 0, asleep = false, stir = 0, owed = 0;
   const wake = () => { quiet = 0; asleep = false; };
   const EASE = 1.6;
   // ---- only what is touched is live ----
@@ -625,13 +625,18 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
         body.set({ position: [...own.p], rotation: [...own.q], velocity: o.vel, angularVelocity: own.ax.map((v) => v * own.spin) });
         cap[o.k] = null;
       }
-      if (dt > 0 && !(asleep && mendIn <= 0 && easing <= 0)) world.update(dt);
+      // (MAGICIAN: the physics' own step is not sent to the GPU here but after the frame is drawn (step(), below): sent
+      //  first, the drawing waited behind it, and with pieces falling the frames went 33-50 ms)
+      if (dt > 0 && !(asleep && mendIn <= 0 && easing <= 0)) owed += dt;
       if (renewing && dt > 0 && s.renew()) renewing = false;
       // (welds made again by the spell of time are unbreakable for a moment, then as strong as they were)
       if (dt > 0 && mendIn > 0 && (mendIn -= dt) <= 0 && s.rearm(350) > 0) mendIn = 1e-6;
       draw(); grow(dt); if (dt > 0) cull(dt);
       if (dt > 0) { if (stir > 1.5e-3 || cap.some(Boolean)) wake(); else if ((quiet += dt) > 2.5 && !asleep && !renewing && !hung.length && mendIn <= 0 && easing <= 0 && !outgoing.length) { asleep = true; holdAll(); } }
     },
+    /** (MAGICIAN) The physics' step owed by update(), sent to the GPU once the frame has been drawn. On battery one
+     *  step a frame at most (a slow frame does not ask for two, and the next is slower again). */
+    step() { if (owed <= 0) return; world.maxSubsteps = globalThis.__lowPower ? 1 : 2; world.update(owed); owed = 0; },
     /** Whether the physics is resting (nothing has moved for a while), and how far the piece that moved most went last frame. */
     get asleep() { return asleep; },
     /**

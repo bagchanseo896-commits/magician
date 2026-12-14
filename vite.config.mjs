@@ -19,6 +19,8 @@ export default {
   ] },
   build: {
     target: 'es2022',
+    // (MAGICIAN: NOMIN=1 keeps the names, for reading a profile)
+    ...(process.env.NOMIN ? { minify: false } : {}),
     outDir: `${here}dist`,
     emptyOutDir: true,
     assetsInlineLimit: 0,
