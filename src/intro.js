@@ -30,6 +30,10 @@ const STEPS = [
     svg: `<svg viewBox="-120 -90 240 180"><g ${S} opacity="0.8"><path d="M-46 -70 L0 -62 L46 -70 L46 -20 L0 -12 L-46 -20 Z M0 -62 V-12"/></g>
       <path class="mg-page" d="M0 -62 L40 -68 L40 -18 L0 -12 Z" fill="${G}" opacity="0.35"/>
       <g class="mg-flick" transform="translate(0 40)">${pinchHand}</g></svg>` },
+  { words: 'POP UP TO JUMP', sub: 'sit up fast: head and shoulders up, quickly', hand: 'body',
+    svg: `<svg viewBox="-120 -90 240 180"><g class="mg-pop" ${S}><circle cx="0" cy="-40" r="15"/><path d="M-34 -12 L34 -12 M-24 -12 L-20 40 M24 -12 L20 40"/></g><path d="M-60 20 V-40 M-68 -30 L-60 -40 L-52 -30 M60 20 V-40 M52 -30 L60 -40 L68 -30" ${S} opacity="0.6"/></svg>` },
+  { words: 'DUCK TO CROUCH', sub: 'lean down low and hold; sit up to stand', hand: 'body',
+    svg: `<svg viewBox="-120 -90 240 180"><g class="mg-duck" ${S}><circle cx="0" cy="-40" r="15"/><path d="M-34 -12 L34 -12 M-24 -12 L-20 40 M24 -12 L20 40"/></g><path d="M-60 -40 V20 M-68 10 L-60 20 L-52 10 M60 -40 V20 M52 10 L60 20 L68 10" ${S} opacity="0.6"/></svg>` },
 ];
 const CSS = `#mg-intro { position: fixed; left: 50%; top: 3vh; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 2.4vh; padding: 1.6vh 2.4vh; border-radius: 1.6vh;
   background: rgba(8,10,20,0.72); border: 1px solid rgba(240,216,156,0.35); box-shadow: 0 0 4vh rgba(0,0,0,0.4); transition: opacity 0.5s ease; pointer-events: none; }
@@ -63,6 +67,9 @@ const CSS = `#mg-intro { position: fixed; left: 50%; top: 3vh; transform: transl
 .mg-flick { animation: mg-flick 2.4s ease-in-out infinite; }
 @keyframes mg-flick { 0%, 30% { transform: translate(30px, 40px); } 55% { transform: translate(-50px, 40px); } 100% { transform: translate(-50px, 40px); opacity: 0.3; } }
 .mg-page { transform-origin: 0 -37px; animation: mg-page 2.4s ease-in-out infinite; }
+
+.mg-pop { animation: mg-pop 1.6s ease-out infinite; } @keyframes mg-pop { 0%, 40% { transform: translateY(0); } 50% { transform: translateY(-26px); } 70%, 100% { transform: translateY(0); } }
+.mg-duck { animation: mg-duck 2.4s ease-in-out infinite; } @keyframes mg-duck { 0%, 20% { transform: translateY(0); } 45%, 80% { transform: translateY(30px); } 100% { transform: translateY(0); } }
 @keyframes mg-page { 0%, 35% { transform: scaleX(1); } 60% { transform: scaleX(-1); } 100% { transform: scaleX(-1); } }`;
 
 // the bones of a hand, between MediaPipe's 21 points, to draw the player's own hand
@@ -72,7 +79,7 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
  * The step-by-step lesson. hands: hands.js's api (its frame, with the pose, palmLook, stage, flip, paging);
  * where(): where the player stands (a Vector3), to count the metres walked.
  */
-export function createIntro({ hands, where = () => null } = {}) {
+export function createIntro({ hands, where = () => null, moves = () => ({ up: false, down: false }) } = {}) {
   let metres = 0, last = null;
   const walked = () => metres, body = () => hands.frame?.pose ?? null;
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
@@ -81,9 +88,9 @@ export function createIntro({ hands, where = () => null } = {}) {
   document.body.appendChild(root);
   const card = root.querySelector('.card'), words = root.querySelector('.say b'), sub = root.querySelector('.say small'), bar = root.querySelector('.bar i');
   const dots = [...root.querySelectorAll('.dots i')], cv = root.querySelector('canvas'), g = cv.getContext('2d');
-  let i = 0, on = false, raf = 0, done = 0, won = 0, turned = 0, from = 0, cut = false, flipped = false;
+  let i = 0, on = false, raf = 0, done = 0, won = 0, turned = 0, from = 0, cut = false, flipped = false, jumped = false, downFor = 0;
   const show = (k) => {
-    i = k; done = 0; won = 0; turned = 0; from = walked(); cut = false; flipped = false;
+    i = k; done = 0; won = 0; turned = 0; from = walked(); cut = false; flipped = false; jumped = false; downFor = 0;
     card.innerHTML = STEPS[k].svg; words.innerHTML = STEPS[k].words; sub.textContent = STEPS[k].sub;
     dots.forEach((d, j) => d.classList.toggle('on', j <= k)); root.classList.remove('won');
   };
@@ -102,7 +109,9 @@ export function createIntro({ hands, where = () => null } = {}) {
     if (i === 0) return Math.min(1, Math.abs(turned) / 0.8);
     if (i === 1) return Math.min(1, (walked() - from) / 3);
     if (i === 2) return cut ? 1 : hands.stage === 'draw' ? 0.6 : hands.stage === 'ready' ? 0.3 : 0;
-    return flipped ? 1 : hands.paging ? 0.4 : 0;
+    if (i === 3) return flipped ? 1 : hands.paging ? 0.4 : 0;
+    if (i === 4) return jumped ? 1 : 0;
+    return downFor >= 0.6 ? 1 : downFor / 0.6;
   };
   const drawHand = (h, hot) => {
     if (!h?.pts) return;
@@ -132,6 +141,7 @@ export function createIntro({ hands, where = () => null } = {}) {
     const p = where(); if (p) { if (last) { const d = Math.hypot(p.x - last.x, p.z - last.z); if (d < 2) metres += d; } last = { x: p.x, z: p.z }; }
     if (hands.stage === 'cut') cut = true;
     if (hands.flip) flipped = true;
+    const mv = moves(); if (i === 4 && mv.up) jumped = true; if (i === 5) downFor = mv.down ? downFor + 1 / 60 : downFor;
     mirror();
     const k = progress(); bar.style.width = `${Math.round(k * 100)}%`;
     if (k >= 1 && !won) { won = performance.now(); sparkle(); }

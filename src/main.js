@@ -46,6 +46,7 @@ import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
 import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
+import { createBodyMoves } from './body.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
 import { createAmbience } from './ambience.js';
@@ -287,6 +288,8 @@ const steer = createSteer();
 window.__steer = steer;
 // (and walking by the shoulders moved in turn, as the owner asked: walk.js; it took the place of the left hand's pinch)
 const shoulders = createShoulderWalk();
+// (MAGICIAN: seated jumping and crouching, from the head and shoulders)
+const bodyMoves = window.__bodyMoves = createBodyMoves();
 // (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
 //  so the player sees when the game thinks they are swinging)
 // (MAGICIAN: the wheel, faint, while both fists hold it: its rim and a mark turned as far as the hands have turned it)
@@ -309,7 +312,7 @@ window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
 // MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
 // the tuning panel (T), and a line of numbers in the console every 10 s
-const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet }) : null;
+const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet, moves: () => ({ up: !walker.grounded, down: (walker.duck ?? 0) > 0.7 }) }) : null;
 window.__intro = intro;
 // MAGICIAN: how well the camera sees the player (shown while calibrating and in the lesson, and whenever it is poor)
 const camCheck = hands && q.has('cam') && !capture ? createCamCheck({ hands }) : null;
@@ -457,6 +460,8 @@ function tick(dt) {
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     const wo = shoulders.step(dt, hands.frame.pose ?? null, busy);
     walkMeter?.(shoulders);
+    const bm = bodyMoves.step(dt, hands.frame.pose ?? null, hands.stage !== 'idle' || hands.palmOn);
+    if (!tune?.calibrating) { if (bm.jump) inp.jump = true; if (bm.crouch) inp.crouch = true; }
     wheelHud?.(hands.wheel);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }

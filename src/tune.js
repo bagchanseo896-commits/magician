@@ -13,6 +13,7 @@ import { WALK, swingOf, armsOf } from './walk.js';
 const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
 import { PINCH, WHEEL, PAGE } from './hands.js';
+import { MOVES } from './body.js';
 import { NATURE } from './nature.js';
 import { pinchOf } from './steer.js';
 
@@ -26,6 +27,9 @@ export const KNOBS = [
   ['Wheel: still zone (rad)', WHEEL, 'dead', 0, 0.3, 0.01],
   ['Wheel: fine control (higher: slower for a little turn)', WHEEL, 'power', 1, 3, 0.1],
   ['Wheel direction (1: right fist down turns right)', WHEEL, 'sign', -1, 1, 2],
+  ['Jump: how quick a pop up (shoulder widths/s)', MOVES, 'pop', 1, 5, 0.1],
+  ['Jump: how high a pop up (shoulder widths)', MOVES, 'rise', 0.08, 0.5, 0.01],
+  ['Crouch: how low (shoulder widths)', MOVES, 'duck', 0.12, 0.7, 0.01],
   ['Page sweep needed', PAGE, 'flick', 0.03, 0.2, 0.005],
   ['Head turns view (0 off, 1 on)', TUNING, 'headOn', 0, 1, 1],
   ['Head turn: view per head', TUNING, 'gain', 1.5, 8, 0.1],

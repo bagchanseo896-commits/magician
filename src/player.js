@@ -42,7 +42,9 @@ export class Walker {
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.look.y, -1.35, 1.35);
     this.turned.set(inp.look.x, inp.look.y);
     // where they mean to go
-    const top = inp.sprint ? RUN : WALK, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    // (MAGICIAN: crouched, the eye comes down and they go at half the pace)
+    this.duck = (this.duck ?? 0) + ((inp.crouch ? 1 : 0) - (this.duck ?? 0)) * Math.min(1, dt * 10);
+    const top = (inp.sprint ? RUN : WALK) * (1 - 0.5 * this.duck), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const wx = (inp.move.y * sy - inp.move.x * cy) * top, wz = (inp.move.y * cy + inp.move.x * sy) * top;
     const k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
     this.vel.x += (wx - this.vel.x) * k; this.vel.z += (wz - this.vel.z) * k;
@@ -61,7 +63,7 @@ export class Walker {
     const g = (w.walk ?? w.ground)(f.x, f.z, f.y), kit = this.kit;
     if (!kit) {
       if (this.grounded) {
-        if (inp.jump) { this.vel.y = 4.6; this.grounded = false; this.air = 0; } else f.y = g;
+        if (inp.jump && !inp.crouch) { this.vel.y = 4.6; this.grounded = false; this.air = 0; } else f.y = g;
       }
       if (!this.grounded) {
         this.vel.y -= 12.5 * dt; f.y += this.vel.y * dt; this.air += dt;
@@ -95,7 +97,7 @@ export class Walker {
   look(camera) {
     const f = this.feet, s = Math.min(1, this.speed / WALK);
     const bob = Math.sin(this.stride * BOB) * 0.028 * s, sway = Math.cos(this.stride * BOB * 0.5) * 0.016 * s;
-    camera.position.set(f.x + Math.cos(this.yaw) * sway, f.y + EYE + bob - 0.09 * this.landed, f.z - Math.sin(this.yaw) * sway);
+    camera.position.set(f.x + Math.cos(this.yaw) * sway, f.y + EYE - 0.62 * (this.duck ?? 0) + bob - 0.09 * this.landed, f.z - Math.sin(this.yaw) * sway);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(-this.pitch, this.yaw + Math.PI, 0);
   }
