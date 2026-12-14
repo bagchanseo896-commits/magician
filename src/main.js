@@ -680,6 +680,14 @@ function tick(dt) {
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
   if ((walker.lift ?? 0) > 0.1) inp.jump = false;   // (floating: no jump off the air)
+  // (MAGICIAN: floating up under a roof or a beam, the head stops under it: the eye never goes into it)
+  if ((inp.float ?? 0) > 0) {
+    const f = walker.feet, g = world.ground(f.x, f.z), above = Math.max(g + 1.2, f.y + 0.3);
+    let c = ruin?.ceiling ? ruin.ceiling(f.x, f.z, above) : Infinity;
+    // (and a tree's crown: its underside, where the head would go into its leaves)
+    for (const [x, y, z, r] of world.crowns ?? []) { const d = Math.hypot(f.x - x, f.z - z); if (d < r + 0.3) { const under = y - Math.sqrt(Math.max(0, (r + 0.3) ** 2 - d * d)) * 0.8; if (under > above && under < c) c = under; } }
+    if (c < Infinity) inp.float = Math.max(0, Math.min(inp.float, c - g - 1.95));
+  }
   // (MAGICIAN: Wind, the spell: its page open, levitation goes up to 12 m; let go up there, they glide down)
   { const windOpen = spells?.key === 'wind';
     if (lev.mode === 'none') { levT.max = windOpen ? WIND_LIFT.max : LEVITATE.max; levT.gain = windOpen ? WIND_LIFT.gain : LEVITATE.gain; }

@@ -707,6 +707,7 @@ export async function createWorld({ air, scene, say, turn }) {
   tree(29, 11.5, { h: 8.5, spread: 3.8, lean: -0.8 });
   tree(-36, -30, { h: 10, spread: 4.6 });
   tree(14, -44, { h: 8.5, spread: 3.8, pal: WARM });
+  tree(-5.6, 75.6, { h: 6.5, spread: 3.2, lean: 0.7, pal: WARM });   // (MAGICIAN: a lone tree by the ledge's lip, leaning out)
   for (const [x, z, h] of [[-40, -14, 17], [-44, -3, 15], [39, -26, 17], [43, -12, 14.5], [-33, -43, 16], [18, -55, 17.5], [-12, -58, 15.5], [-46, 12, 16], [46, 6, 15]]) pine(x, z, h);
   for (const [x, z, r] of [[-12.5, 12, 1.1], [15, 18.5, 0.9], [-20, 1, 1.0], [25.5, -10, 1.1], [-17, -22, 0.9], [9, 9.5, 0.8], [-7, -6, 0.9], [12, -20, 1.0], [-27, 13, 1.1], [33, 20, 1.0], [-3, -40, 0.9], [22, -33, 1.0], [26, 14, 0.8]]) bush(x, z, r, R() < 0.4 ? WARM : GREEN);
 
@@ -715,10 +716,18 @@ export async function createWorld({ air, scene, say, turn }) {
   await turn();
   const ROCK = ['#b4aea4', '#a8a298', '#c0b8aa', '#9c988f'];
   /** A boulder: a lump with flats on it. */
-  function boulder(x, z, s = 1, sink = 0.25) {
+  function boulder(x, z, s = 1, sink = 0.25, block = true) {
     const g = knead(ball(1, 2).scale(s * (0.9 + 0.4 * R()), s * (0.6 + 0.25 * R()), s * (0.8 + 0.35 * R())), s * 0.16, 1.1 / s, seed++, 5, s * 0.8);
     solids.add(put(g, x, ground(x, z) + s * (0.3 - sink), z, R() * 6), any(ROCK), { scale: 0.9 / s + 0.5, moss: 0.4 });
-    if (s > 0.7) colliders.push({ x, z, r: s * 0.85 });
+    if (s > 0.7 && block) colliders.push({ x, z, r: s * 0.85 });
+  }
+  // (MAGICIAN: the ledge's cliff: a face of great rocks down it, so it is seen to be a cliff from above and below, and
+  //  scree at its foot; a lone tree leaning out near the lip. None of them stops a step off the lip)
+  {
+    const at = (d, a) => [HILL[0] - d * Math.cos(a), HILL[1] + d * Math.sin(a)];
+    for (let k = 0; k < 13; k++) { const a = -0.36 + (0.72 * k) / 12 + (R() - 0.5) * 0.05; for (const [d, s, sink] of [[12.3, 1.7, 0.55], [12.6, 2.1, 0.3], [12.9, 2.3, 0.1], [13.7, 2.0, 0.3], [14.4, 1.5, 0.45]]) { const [x, z] = at(d + (R() - 0.5) * 0.4, a); boulder(x, z, s * (0.8 + 0.4 * R()), sink, false); } }
+    for (let k = 0; k < 9; k++) { const [x, z] = at(15.5 + 3 * R(), -0.4 + 0.8 * R()); boulder(x, z, 0.4 + 0.6 * R(), 0.25); }
+    for (const a of [-0.3, 0.27]) { const [x, z] = at(11.2, a); boulder(x, z, 0.75, 0.3, false); }
   }
   for (const [x, z, s] of [[-5.5, 6.5, 0.9], [-7, 5.4, 0.5], [4.5, 2.2, 0.7], [6, 6.2, 1.1], [13, 1, 0.8], [27, 7, 1.3], [24.5, 11.5, 0.7], [-18, 6.5, 1.0], [-21, 3.2, 0.6], [-3.5, 20, 0.6], [8, -8, 1.4], [9.6, -9.6, 0.6], [-10, -14, 0.9], [18, -24, 1.2], [-25, -16, 1.5], [-26.6, -14.2, 0.7], [33, -2, 1.0], [-30, 8, 0.8]]) boulder(x, z, s);
   // the ring of standing stones on the rise
@@ -877,7 +886,7 @@ export async function createWorld({ air, scene, say, turn }) {
 
   const [sx, sz] = WAY[0];
   Object.assign(world_, {
-    ground, colliders, home: HOME, edge: EDGE, water: WATER, trees, paint,
+    ground, colliders, crowns, home: HOME, edge: EDGE, water: WATER, trees, paint,
     /** The ground as it is walked on: frozen water bears a walker. */
     walk(x, z, y) { let g = ground(x, z); if (caps.length) { const t = capTop(x, z, y); if (t !== null && t > g && (y === undefined || t <= y + 0.75)) g = t; } if (g < WATER && state[(Math.floor((z - MAP.z0) / (MAP.size / STATE)) * STATE + Math.floor((x - MAP.x0) / (MAP.size / STATE))) * 4 + 1] > 110) g = WATER + 0.02; if (!dugAny || dugAt(x, z) > -0.2) for (const f of floors) if (x > f.x0 && x < f.x1 && z > f.z0 && z < f.z1 && f.y > g) g = f.y; return g; },
     /** The parts trees are grown in. */

@@ -822,6 +822,21 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
         if (px < py) f.x += Math.sign(dx || 1) * px; else f.z -= Math.sign(dy || 1) * py;
       }
     },
+    /** MAGICIAN: the lowest underside of what still stands over (x, z) above the height y (a roof, a beam, a lintel), within
+     *  the head's reach r; or Infinity. Floating up, the head stops under it. */
+    ceiling(x, z, y, r = 0.3) {
+      let low = Infinity;
+      for (let k = 0; k < ids.length; k++) {
+        const pc = s.pieces[ids[k]];
+        if (pc.manual || partOfK[k]) continue;
+        const dx = x - pos[k * 3], dy = -z - pos[k * 3 + 1];
+        if (Math.abs(dx) >= pc.size[0] / 2 + r || Math.abs(dy) >= pc.size[1] / 2 + r) continue;
+        if (Math.abs(pos[k * 3] - pc.pos[0]) + Math.abs(pos[k * 3 + 1] - pc.pos[1]) + Math.abs(pos[k * 3 + 2] - pc.pos[2]) > 0.15) continue;
+        const under = pos[k * 3 + 2] - pc.size[2] / 2;
+        if (under > y && under < low) low = under;
+      }
+      return low;
+    },
     /** How far along a line from o (the meadow's own measures) the first block is, within `max`; or null. */
     ray(o, d, max) {
       const po = toPhys(o), best = { t: max, any: false };
