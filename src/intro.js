@@ -26,7 +26,7 @@ const STEPS = [
     svg: `<svg viewBox="-120 -90 240 180"><path class="mg-trail" d="M-80 40 L80 -40" stroke="#fff3cf" stroke-width="4" stroke-linecap="round" fill="none"/>
       <g class="mg-burst" ${S}><path d="M80 -40 l14 -10 M80 -40 l16 4 M80 -40 l6 -16 M80 -40 l-4 -15"/></g>
       <g class="mg-slash">${pinchHand}</g></svg>` },
-  { words: 'PINCH &amp; SWEEP THE PAGE', sub: 'left pinch (or two fingers) swept sideways', hand: 'left',
+  { words: 'PINCH &amp; DRAG THE PAGE', sub: 'left thumb and index pinched: drag the page across, let go', hand: 'left',
     svg: `<svg viewBox="-120 -90 240 180"><g ${S} opacity="0.8"><path d="M-46 -70 L0 -62 L46 -70 L46 -20 L0 -12 L-46 -20 Z M0 -62 V-12"/></g>
       <path class="mg-page" d="M0 -62 L40 -68 L40 -18 L0 -12 Z" fill="${G}" opacity="0.35"/>
       <g class="mg-flick" transform="translate(0 40)">${pinchHand}</g></svg>` },

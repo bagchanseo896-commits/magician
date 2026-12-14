@@ -117,6 +117,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
   const api = {
     /** the last thing each hand did to the water (for checks) */
     did: ['', ''],
+    /** (MAGICIAN) whether each hand is on the water now (levitation does not take then) */
+    on: [false, false],
     /** how much water each hand holds, 0..1 */
     get held() { return [hands[0].held, hands[1].held]; },
     /** a touch pushing the water at (x, z): r m across, k how hard (for others: the Water spell's splash) */
@@ -127,12 +129,13 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
       for (let h = 0; h < 2; h++) {
         const H = hands[h], t = touches?.[h] ?? null;
         api.did[h] = '';
-        if (!t) { H.was = false; H.py = H.px = null; H.last = null; if (H.held > 0) { H.held = 0; H.s.visible = false; } continue; }
+        if (!t) { api.on[h] = false; H.was = false; H.py = H.px = null; H.last = null; if (H.held > 0) { H.held = 0; H.s.visible = false; } continue; }
         const vy = H.py == null || dt <= 0 ? 0 : (t.y - H.py) / dt, vx = H.px == null || dt <= 0 ? 0 : (t.x - H.px) / dt;
         H.vy += (vy - H.vy) * Math.min(1, dt * 14); H.fast += (Math.hypot(vx, vy) - H.fast) * Math.min(1, dt * 14);
         H.py = t.y; H.px = t.x;
         const hit = world.aim(camera.position, H.dir.copy(ndc.set(t.x * 2 - 1, -(t.y * 2 - 1), 0.5).unproject(camera)).sub(camera.position).normalize(), 18);
         const on = Boolean(hit.water && hit.dist < 18), p = on ? hit.point : null;
+        api.on[h] = on;
         const speed = on && H.last ? Math.hypot(p.x - H.last.x, p.z - H.last.z) / Math.max(dt, 1e-3) : 0;
         if (on) { H.last = H.last ?? new THREE.Vector3(); H.last.copy(p); } else H.last = null;
         H.heldT = H.held > 0 ? (H.heldT ?? 0) + dt : 0;

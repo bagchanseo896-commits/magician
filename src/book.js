@@ -94,6 +94,7 @@ export function createBook(root) {
     if (p.burst > 0 && p.burst < 1) { const t = pts[8]; gg.strokeStyle = `rgba(255,236,196,${1 - p.burst})`; gg.lineWidth = 2; gg.beginPath(); gg.arc(t.x, t.y, 8 + 60 * p.burst, 0, 6.283); gg.stroke(); }
     drawHand(gg, pts, { alpha: p.a, size: 76 });
   };
+  let curled = false;
   return {
     /** the spell in hand (or null), and how many pages are found of how many */
     show(spell, n, of) {
@@ -102,7 +103,7 @@ export function createBook(root) {
       shown = spell?.key ?? null; name.textContent = spell ? spell.name : '';
       while (emblem.firstChild) emblem.removeChild(emblem.firstChild);
       for (const p of (spell ? EMBLEMS[spell.key] : null) ?? []) el('path', { d: p.d, fill: p.fill ? ink : 'none', stroke: p.fill ? 'none' : ink, 'stroke-width': p.thin ? 0.5 : 1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, emblem);
-      flip.classList.remove('go'); void flip.getBBox(); flip.setAttribute('opacity', 1); flip.classList.add('go');
+      flip.style.transform = ''; curled = false; flip.classList.remove('go'); void flip.getBBox(); flip.setAttribute('opacity', 1); flip.classList.add('go');
     },
     /** a page found: its name, and how it is cast, for a few seconds */
     /** a page is come to: its name, and its gesture shown by a pale hand, over and over, until it is made */
@@ -120,6 +121,10 @@ export function createBook(root) {
     /** the webcam's picture, small and see-through, bottom right (C hides it) */
     showCamera(video) { cam.appendChild(video); cam.appendChild(camBones); cam.style.display = 'block'; addEventListener('keydown', (e) => { if (e.code === 'KeyC') cam.style.display = cam.style.display === 'none' ? 'block' : 'none'; }); },
     update(dt, hands) {
+      // (MAGICIAN: while the left pinch holds the page's corner, the page curls after the hand: pageflip.js)
+      const c = hands?.curl ?? 0;
+      if (c !== 0) { flip.classList.remove('go'); flip.setAttribute('opacity', 1); flip.style.transform = `scaleX(${(1 - Math.min(1, Math.abs(c) * 1.4) * 1.9).toFixed(3)}) skewY(${(c * 8).toFixed(1)}deg)`; curled = true; }
+      else if (curled) { flip.style.transform = ''; flip.setAttribute('opacity', 0); curled = false; }
       if (bannerT > 0) { bannerT -= dt; if (bannerT <= 0) banner.classList.remove('on'); }
       if (teaching) { teachT += dt; drawGhost(); }
       if (hands && cam.style.display !== 'none' && cam.firstChild) camDraw(hands.frame);

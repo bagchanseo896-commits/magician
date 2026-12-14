@@ -866,6 +866,8 @@ export function createSound({ offline = 0 } = {}) {
       return;
     }
     // (MAGICIAN: the Cleave has grown: two rising glints, higher for a higher tier)
+    // (MAGICIAN: a page of the book turned: a soft dry rush)
+    if (what === 'page') { play('glint', { at, gain: 0.14, rate: 0.55, rev: true, low: 2200 }); return; }
     if (what === 'grow') { play('glint', { at, gain: 0.5, rate: 1.2 + 0.15 * (o?.tier ?? 2) }); play('glint', { at: at + 0.14, gain: 0.4, rate: 1.5 + 0.15 * (o?.tier ?? 2) }); return; }
     if (what === 'cleave') {
       if (o.what === 'draw') { cleaveDraw?.stop(at + 0.05); cleaveDraw = play('glint', { at, gain: 0.3, rate: 1.05, air: 0.25, shape: [[0, 0.2], [0.25, 1], [1.4, 0.8], [2.8, 0.001]] }); return; }

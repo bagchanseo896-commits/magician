@@ -1,5 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 import { pinchOf } from './steer.js';
+import { createPageFlip } from './pageflip.js';
 // Hand casting for the Cleave, after our Godot prototype (TD/prototypes/gdmp-demo/cleave):
 //   right hand: the index alone held up       -> the brush is out, under the fingertip (the Cleave's aim)
 //               thumb and index pinched, moved -> the line is drawn along the pinch
@@ -63,6 +64,7 @@ const SNAP = Math.PI / 4;   // walking: 8 ways
 const KEEP = Math.PI / 8 + 0.14;   // ...and a way is kept until the finger is this far off it
 
 export function createHands({ camera, spellKey = () => 'cleave' }) {
+  const pages = createPageFlip();
   let src = null;
   const right = { shape: 'none', held: 0, lost: 9, last: null };
   const left = { shape: 'none', held: 0, palmX: [], ang: -10, ref: 0 };
@@ -164,7 +166,8 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
       // little and stops. A fist low down (the hand resting) grabs nothing.
       // (the wheel: both fists up; the line between them, turned, turns the view)
       const rr = f.right;
-      const wheeling = Boolean(l && rr && l.shape === 'fist' && rr.shape === 'fist' && l.palm.y < WHEEL.up && rr.palm.y < WHEEL.up && rr.palm.x - l.palm.x > 0.08);
+      // (MAGICIAN: not while a hand holds water: closing it there squeezes the water out, it does not take the wheel)
+      const wheeling = Boolean(!api.noWheel && l && rr && l.shape === 'fist' && rr.shape === 'fist' && l.palm.y < WHEEL.up && rr.palm.y < WHEEL.up && rr.palm.x - l.palm.x > 0.08);
       if (wheeling) {
         const raw = Math.atan2(rr.palm.y - l.palm.y, rr.palm.x - l.palm.x);
         left.fistT = (left.fistT ?? 0) + dt;
@@ -177,18 +180,10 @@ export function createHands({ camera, spellKey = () => 'cleave' }) {
       } else { left.fistT = 0; left.wheel0 = null; left.wheelA = 0; api.palmLook = 0; }
       api.palmOn = left.wheel0 != null;
       api.wheel = left.wheel0 != null ? left.wheelA : null;
-      // a page: the left thumb and index pinched (holding a page's corner), or the index and middle held up together,
-      // swept sideways (either way) turns it; a fist never does (its thumb lies on the index)
-      const pinchL = l ? (l.pinch ?? (l.pts ? pinchOf(l.pts) : null)) : null;
-      const paging = Boolean(l && l.shape !== 'fist' && l.shape !== 'open' && ((pinchL != null && pinchL < PINCH.open) || l.shape === 'three'));
-      api.paging = paging;
-      if (paging) {
-        left.palmX.push([performance.now(), l.palm.x]);
-        while (left.palmX.length && performance.now() - left.palmX[0][0] > 400) left.palmX.shift();
-        const sweep = left.palmX.length > 1 ? l.palm.x - left.palmX[0][1] : 0;
-        if (Math.abs(sweep) > PAGE.flick && flips <= 0) { api.flip = sweep < 0 ? 1 : -1; flips = 0.7; left.palmX.length = 0; }
-      } else left.palmX.length = 0;
-      flips = Math.max(0, flips - dt);
+      // a page (MAGICIAN: pageflip.js): the left thumb and index pinched take its corner, the page curls after the hand,
+      // and let go past a third of the way it turns. The one way: the quick sweep and two fingers held up are gone
+      api.flip = pages.step(dt, l, api.palmOn || Boolean(api.noPages));
+      api.paging = pages.holding; api.curl = pages.curl;
     },
   };
   return api;

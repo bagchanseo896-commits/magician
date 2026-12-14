@@ -46,11 +46,13 @@ test('the wheel\'s curve: smooth from nothing at the dead zone up to the full ra
   let prev = 0; for (let a = WHEEL.dead; a <= WHEEL.range; a += 0.01) { const r = wheelRate(a); assert.ok(r >= prev - 1e-12); assert.ok(r - prev < 0.12, 'no jump'); prev = r; }
 });
 
-test('a page: pinched or two fingers swept either way turns it; a fist dragged does not', () => {
-  assert.equal(play(fresh(), hold(9, (i) => hand('point', 0.4 - i * 0.02, 0.5, { pinch: 0.1 }))).flips, 1, 'pinch swept left: on');
-  assert.equal(play(fresh(), hold(9, (i) => hand('point', 0.3 + i * 0.02, 0.5, { pinch: 0.1 }))).flips, -1, 'pinch swept right: back');
-  assert.equal(play(fresh(), hold(9, (i) => hand('three', 0.4 - i * 0.02))).flips, 1, 'two fingers');
-  assert.equal(play(fresh(), hold(9, (i) => hand('fist', 0.4 - i * 0.03, 0.5, { pinch: 0.1 }))).flips, 0, 'a fist');
+test('a page: pinched, dragged and let go turns it (either way); two fingers or a fist dragged do not', () => {
+  const drag = (shape, x0, dx, extra = {}) => [...hold(6, () => hand(shape, x0, 0.5, extra)), ...hold(12, (i) => hand(shape, x0 + dx * (i + 1) / 12, 0.5, extra)), ...hold(2, () => hand(shape, x0 + dx, 0.5, { ...extra, pinch: 0.9 }))];
+  assert.equal(play(fresh(), drag('point', 0.5, -0.2, { pinch: 0.1 })).flips, 1, 'pinch dragged left: on');
+  assert.equal(play(fresh(), drag('point', 0.3, 0.2, { pinch: 0.1 })).flips, -1, 'pinch dragged right: back');
+  assert.equal(play(fresh(), drag('point', 0.5, -0.05, { pinch: 0.1 })).flips, 0, 'not far enough: falls back');
+  assert.equal(play(fresh(), drag('three', 0.5, -0.2)).flips, 0, 'two fingers: no more');
+  assert.equal(play(fresh(), drag('fist', 0.5, -0.2, { pinch: 0.1 })).flips, 0, 'a fist');
 });
 
 // MAGICIAN: which hand is which (camera.js): MediaPipe's names, learnt the right way round, not place alone.

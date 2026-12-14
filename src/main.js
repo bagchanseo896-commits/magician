@@ -273,6 +273,8 @@ const giant = staff && !duelling && COLOSSUS ? createGiant({ air, world, ruin, f
 //  off the right hand, a chime, and its mark in the corner filled one more)
 // (MAGICIAN: the owner: the Cleave is taken out for now. Not known, not made, not taught; ?slash brings it back)
 const SLASH = q.has('slash');
+const pageKeys = [];
+addEventListener('keydown', (e) => { if (e.repeat) return; if (e.code === 'BracketRight') pageKeys.push(1); else if (e.code === 'BracketLeft') pageKeys.push(-1); });
 const growMark = (() => {
   if (capture || !SLASH) return null;
   const el = document.createElement('div'); el.id = 'mg-grow';
@@ -359,8 +361,8 @@ if (q.has('cam') && !capture) {
   const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
-  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'walk' + sep + (SLASH ? pinch + 'cleave' + sep : '') + page + 'page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
-  const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; M: sound &middot; Q: quality &middot; F: frame rate';
+  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'arms swung: walk' + sep + 'palms up: float' + sep + 'palms down: crouch' + sep + (SLASH ? pinch + 'cleave' + sep : '') + page + 'left pinch, dragged: page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; [ ]: page &middot; M: sound &middot; Q: quality &middot; F: frame rate';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
 window.__tune = tune;
@@ -487,6 +489,8 @@ function tick(dt) {
   kbHeld = inp.jumpHeld ? kbHeld + dt : 0;
   kbFloat = kbHeld > 0.35 ? Math.min(LEVITATE.max, kbFloat + 1.4 * dt) : 0;
   inp.float = kbFloat;
+  // (MAGICIAN: one gesture for one thing: no page is taken while floating or crouching, no wheel while a hand holds water)
+  if (hands) { hands.noPages = lev.mode !== 'none'; hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)); }
   hands?.apply(inp, dt);
   // (a page being learnt: the gesture is only practised, the view stays on the page)
   if (window.__found?.teaching && hands?.stage !== 'idle') { inp.look.x = 0; inp.look.y = 0; }
@@ -498,7 +502,7 @@ function tick(dt) {
     // (floating or crouching by the palms, the arms do not walk; walking, or a hand holding water, nothing floats)
     const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch');
     const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
-    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)), walker.lift ?? 0);
+    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)), walker.lift ?? 0);
     walkMeter?.(shoulders);
     if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
     wheelHud?.(hands.wheel);
@@ -515,7 +519,8 @@ function tick(dt) {
       walker.strideTo = strideNow;
     } else { walker.strideTo = null; strideNow = strideAim = walker.stride; }
     // (MAGICIAN: the left fist grabs and drags the view round; the head only where it is turned on, in the tuning panel or ?head)
-    if (!(TUNING.headOn || q.has('head'))) { so.look.x = 0; so.look.y = 0; }
+    // (MAGICIAN: one gesture for one thing: the wheel turns the view; the head does not)
+    so.look.x = 0; so.look.y = 0;
     if (!cleave?.locked && !window.__found?.teaching) { inp.look.x += so.look.x + (tune?.calibrating ? 0 : hands.palmLook); inp.look.y += so.look.y; }
     if (Math.hypot(inp.move.x, inp.move.y) < 0.05 && (so.move.x || so.move.y)) { inp.move.x = so.move.x; inp.move.y = so.move.y; }
     const ap = steer.aim ? groundAt(steer.aim) : null;
@@ -525,7 +530,10 @@ function tick(dt) {
   }
   book.update(dt, hands);
   light.update(dt, hands);
-  if (hands?.flip && spells) spells.select(spells.selected + hands.flip);
+  // (MAGICIAN: a page turned by the left pinch dragged (pageflip.js), or [ and ] on the keyboard; a turn is heard)
+  const pageKey = pageKeys.splice(0).reduce((a, k) => a + k, 0);
+  const turnTo = (hands?.flip ?? 0) || pageKey;
+  if (turnTo && spells) { spells.select(spells.selected + turnTo); sound?.cue('page'); }
   // (a page being learnt: the gesture made, by hand (it came to its end) or by a click, gives it to the book)
   if (found?.teaching && ((hands?.stage === 'cut' && handsWas !== 'cut') || clicked)) found.made();
   handsWas = hands?.stage; clicked = false;
@@ -547,7 +555,9 @@ function tick(dt) {
     nature?.update(dt, t);
     touch?.update(dt, t.filter((s) => !s.mouse));
     // (the water: each hand's index tip and shape; the left one even as a fist, to squeeze what it holds)
-    wave?.update(dt, [f.right && hands.stage === 'idle' ? { ...f.right.tip, shape: f.right.shape } : null, f.left ? { ...f.left.tip, shape: f.left.shape } : null]);
+    // (floating or crouching by the palms, the hands are not in the water; the left hand turning a page is not either)
+    const levOn = lev.mode === 'float' || lev.mode === 'crouch';
+    wave?.update(dt, [f.right && hands.stage === 'idle' && !levOn ? { ...f.right.tip, shape: f.right.shape } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape } : null]);
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)

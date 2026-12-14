@@ -12,7 +12,8 @@ import { WALK, swingOf, armsOf } from './walk.js';
 // (the arms' difference, as walking takes it: right against left, each against its own shoulder)
 const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
-import { PINCH, WHEEL, PAGE } from './hands.js';
+import { PINCH, WHEEL } from './hands.js';
+import { FLIP } from './pageflip.js';
 import { LEVITATE } from './levitate.js';
 import { GROW } from './evolve.js';
 import { NATURE } from './nature.js';
@@ -34,10 +35,8 @@ export const KNOBS = [
   ['Float: highest (m)', LEVITATE, 'max', 1, 6, 0.1],
   ['Float/crouch: how squarely the palms face (1 straight)', LEVITATE, 'palm', 0.3, 0.9, 0.01],
   ['Float: hold before it takes (s)', LEVITATE, 'arm', 0.1, 0.8, 0.05],
-  ['Page sweep needed', PAGE, 'flick', 0.03, 0.2, 0.005],
-  ['Head turns view (0 off, 1 on)', TUNING, 'headOn', 0, 1, 1],
-  ['Head turn: view per head', TUNING, 'gain', 1.5, 8, 0.1],
-  ['Head: still zone', TUNING, 'dead', 0, 0.08, 0.005],
+  ['Page: how far dragged to turn (of a page)', FLIP, 'turn', 0.15, 0.7, 0.01],
+  ['Page: a page\'s width (of the picture)', FLIP, 'width', 0.15, 0.5, 0.01],
   ['Pinch closes below', PINCH, 'close', 0.15, 0.5, 0.01],
   ['Pinch opens above', PINCH, 'open', 0.3, 0.8, 0.01],
   ['Sprout: hold still under (m/s)', NATURE, 'stillBelow', 0.1, 1, 0.01],
