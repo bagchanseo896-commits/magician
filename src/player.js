@@ -1,6 +1,7 @@
 // Whoever is walking in the meadow: seen through their eyes. They walk, run and jump over the ground as it lies,
 // are stopped by trunks and stones, and cannot leave the meadow.
 import * as THREE from 'three';
+import { easeHeight } from './levitate.js';
 
 const EYE = 1.66, WALK = 4.2, RUN = 6.6;
 /** How far the eye's rise and fall has gone per metre walked (radians): one dip, and so one step heard, every 1.85 m. */
@@ -44,7 +45,8 @@ export class Walker {
     // where they mean to go
     // (MAGICIAN: crouched, the eye comes down and they go at half the pace)
     this.duck = (this.duck ?? 0) + ((inp.crouch ? 1 : 0) - (this.duck ?? 0)) * Math.min(1, dt * 10);
-    const top = (inp.sprint ? RUN : WALK) * (1 - 0.5 * this.duck), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    // (MAGICIAN: floating, they drift at half the pace too)
+    const top = (inp.sprint ? RUN : WALK) * (1 - 0.5 * this.duck) * (1 - 0.5 * Math.min(1, (this.lift ?? 0) / 0.5)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     const wx = (inp.move.y * sy - inp.move.x * cy) * top, wz = (inp.move.y * cy + inp.move.x * sy) * top;
     const k = 1 - Math.exp(-dt * (this.grounded ? 11 : 2.5));
     this.vel.x += (wx - this.vel.x) * k; this.vel.z += (wz - this.vel.z) * k;
@@ -84,6 +86,18 @@ export class Walker {
         if (this.hang) this.vel.y = 0; else this.vel.y -= (this.vel.y > 0 ? (inp.jumpHeld ? kit.gravity : kit.gravity * 2.4) : kit.fall) * dt;
         f.y += this.vel.y * dt;
         if (f.y <= g && this.vel.y <= 0) { f.y = g; this.landed = Math.min(1, -this.vel.y / 9); this.vel.y = 0; this.grounded = true; }
+      }
+    }
+    // (MAGICIAN: levitation: held up at the height asked for (inp.float, m above the ground: levitate.js), eased up
+    //  and eased down with no overshoot, bobbing a little; let go, they sink softly back down and land)
+    const ask = inp.float ?? 0;
+    if (ask > 0 || (this.lift ?? 0) > 0) {
+      const before = this.lift ?? 0;
+      [this.lift, this.liftV] = easeHeight(before, this.liftV ?? 0, ask, dt, ask > before ? 2.4 : 2);
+      if (this.lift < 0.015 && ask <= 0) { if (before > 0.2) this.landed = Math.min(1, 0.3 + before * 0.1); this.lift = 0; this.liftV = 0; }
+      else {
+        const bob = Math.sin(performance.now() / 1000 * 1.8) * 0.05 * Math.min(1, this.lift / 0.6);
+        if (f.y < g + this.lift + bob) { f.y = g + this.lift + bob; this.vel.y = 0; this.grounded = true; this.air = 0; }
       }
     }
     this.landed = Math.max(0, this.landed - dt * 3.2);

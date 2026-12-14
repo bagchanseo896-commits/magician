@@ -69,7 +69,7 @@ export const SIDES = { votes: 0, swap: new URLSearchParams(globalThis.location?.
 export function handsOf(list, sides = []) {
   const hands = { left: null, right: null };
   const seen = list.map((pts, i) => {
-    const m = pts.map(([x, y]) => ({ x: 1 - x, y }));
+    const m = pts.map(([x, y, z]) => ({ x: 1 - x, y, z: z ?? 0 }));
     return { shape: shapeOf(m), palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m, said: sides[i]?.[0] ?? '', sure: sides[i]?.[1] ?? 0 };
   });
   seen.sort((a, b) => a.palm.x - b.palm.x);
@@ -97,6 +97,8 @@ export function handsOf(list, sides = []) {
  *  points from the picture taken at `stamp` (ms), read at `now` (ms). Each side keeps its own filter, started afresh
  *  when that hand comes back. The shape is the picture's own. */
 const GAP = 150;
+/** (the depth of each point, which the filter does not carry, from the picture's own: the palm's facing needs it) */
+const withZ = (m, pts) => { for (let i = 0; i < m.length; i++) m[i].z = pts[i]?.z ?? 0; return m; };
 function smoothed() {
   const sm = { left: handSmoother(), right: handSmoother() }, had = { left: false, right: false }, kept = { left: null, right: null }, seenAt = { left: 0, right: 0 };
   return (raw, stamp, now) => {
@@ -105,12 +107,12 @@ function smoothed() {
       const h = raw[k];
       // (a hand lost for a moment, as a quick hand blurred in the picture is: held where it was going, its shape
       //  kept, for up to GAP ms, so a fist, a pinch or a stroke is not dropped half way)
-      if (!h?.pts && had[k] && kept[k] && now - seenAt[k] < GAP) { const m = sm[k].read(now / 1000); out[k] = { ...kept[k], palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m, held: true }; continue; }
+      if (!h?.pts && had[k] && kept[k] && now - seenAt[k] < GAP) { const m = sm[k].read(now / 1000); out[k] = { ...kept[k], palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: withZ(m, kept[k].pts), held: true }; continue; }
       if (!h?.pts) { if (had[k]) sm[k].reset(); had[k] = false; kept[k] = null; out[k] = h ?? null; continue; }
       kept[k] = h; seenAt[k] = now;
       if (!had[k]) sm[k].reset();
       had[k] = true; sm[k].feed(h.pts, stamp / 1000);
-      const m = sm[k].read(now / 1000);
+      const m = withZ(sm[k].read(now / 1000), h.pts);
       out[k] = { ...h, palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m };
     }
     return out;
@@ -196,7 +198,7 @@ export async function webcamSourceMain() {
         // (the face every other picture: the head turns slowly next to the hands)
         odd = !odd;
         if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z, v: p.visibility ?? 1 })) : null; head = headOfPose(pose); }
-        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]));
+        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]));
       }
       hands.head = head; hands.pose = pose;
       return hands;

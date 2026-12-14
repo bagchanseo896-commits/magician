@@ -30,7 +30,7 @@ try {
   await p.waitForTimeout(600); await p.screenshot({ path: 'shots/intro-3.png' });
   await p.waitForFunction(() => window.__intro.step === 3 || !window.__intro.shown, null, { timeout: 30000 }).catch(() => {}); console.log('after the cut: step', await p.evaluate(() => window.__intro.step));
   await p.waitForFunction(() => window.__intro.step === 4 || !window.__intro.shown, null, { timeout: 30000 }).catch(() => {}); console.log('after the page: step', await p.evaluate(() => window.__intro.step));
-  await p.keyboard.press('Space'); await p.waitForFunction(() => window.__intro.step === 5 || !window.__intro.shown, null, { timeout: 15000 }).catch(() => {}); console.log('after the jump: step', await p.evaluate(() => window.__intro.step));
+  await p.keyboard.down('Space'); await p.waitForTimeout(2600); await p.keyboard.up('Space'); await p.waitForFunction(() => window.__intro.step === 5 || !window.__intro.shown, null, { timeout: 15000 }).catch(() => {}); console.log('after floating: step', await p.evaluate(() => window.__intro.step));
   await p.keyboard.down('KeyX'); await p.waitForFunction(() => !window.__intro?.shown, null, { timeout: 20000 }); await p.keyboard.up('KeyX'); console.log('after the crouch: done');
   await p.waitForTimeout(800); await p.screenshot({ path: 'shots/hint.png' });
   console.log(bad.join(', ') || 'no failed requests'); console.log(errs.length ? 'errors: ' + errs.join(' | ') : 'no errors');

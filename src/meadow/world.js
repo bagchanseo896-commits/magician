@@ -1274,10 +1274,11 @@ export async function createWorld({ air, scene, say, turn }) {
       }
       return open;
     },
-    update(dt, feet, camera, speed = 0) {
+    update(dt, feet, camera, speed = 0, lift = 0) {
       sky.position.copy(camera.position);
-      // the grass parts round whoever walks in it
-      U.uPush.value[0].set(feet.x, feet.z, 1.1, 0.5 + 0.25 * Math.min(1, speed / 4));
+      // the grass parts round whoever walks in it (MAGICIAN: and is pressed out wider by the wind under one floating)
+      const wind = Math.min(1, lift / 0.4) * Math.max(0, 1 - lift / 5);
+      U.uPush.value[0].set(feet.x, feet.z, 1.1 + 1.4 * wind, 0.5 + 0.25 * Math.min(1, speed / 4) + 0.35 * wind);
     },
   });
   // (asked afresh each time: a number copied once would never change)

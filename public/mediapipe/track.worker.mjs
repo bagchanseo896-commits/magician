@@ -33,7 +33,7 @@ onmessage = (e) => {
   try {
     const res = task.detectForVideo(bmp, t);
     if (ROLE === 'hand') {
-      const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y]));
+      const hands = (res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0]));
       // (MediaPipe's guess at which hand each is, and how sure: 'Left' or 'Right' as it names them)
       const sides = (res.handednesses ?? res.handedness ?? []).map((c) => [c?.[0]?.categoryName ?? '', c?.[0]?.score ?? 0]);
       // (MAGICIAN: how bright the picture is, every 2 s, for the camera panel: here, where waiting for the picture costs

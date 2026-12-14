@@ -47,7 +47,8 @@ import { createTrials } from './trials.js';
 import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
 import { createWave } from './wave.js';
-import { createBodyMoves } from './body.js';
+import { createLevitate, LEVITATE } from './levitate.js';
+import { createLevFx } from './levfx.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
 import { createAmbience } from './ambience.js';
@@ -152,12 +153,19 @@ function govern(dt) {
   governor.age = (governor.age ?? 0) + dt; if (governor.age < 3) return;
   governor.fps += (1 / dt - governor.fps) * Math.min(1, dt * 2);
   const aim = governor.cap || 60;
-  governor.low = governor.fps < aim * 0.84 ? governor.low + dt : 0;
-  governor.high = governor.fps > aim * 0.97 ? governor.high + dt : 0;
+  // (MAGICIAN: by the frames missed, not the average: a GPU just short of 60 a second draws most frames in time and
+  //  misses one in four or five, which the average hardly shows and the eye sees as stutter. One missed in 25 over
+  //  most of a second and the picture is made smaller; it is made bigger again only after 8 s with none missed, and
+  //  never back up to where it missed, for half a minute (it went up and down before, a hitch each time))
+  const miss = dt > 1.45 / aim ? 1 : 0;
+  governor.miss = (governor.miss ?? 0) + (miss - (governor.miss ?? 0)) * Math.min(1, dt * 1.5);
+  governor.low = governor.miss > 0.04 ? governor.low + dt : 0;
+  governor.high = governor.miss < 0.004 ? governor.high + dt : 0;
+  governor.ceilT = Math.max(0, (governor.ceilT ?? 0) - dt);
   let r = governor.ratio;
-  if (governor.low > 1.5 && r <= governor.min && governor.grass > quality.floor) { governor.grass = Math.max(quality.floor, governor.grass - 0.1); governor.thin?.(); governor.low = 0; }
-  if (governor.low > 1.5 && r > governor.min) { r = Math.max(governor.min, r - 0.15); governor.low = 0; }
-  else if (governor.high > 4 && r < governor.max) { r = Math.min(governor.max, r + 0.1); governor.high = 0; }
+  if (governor.low > 0.75 && r <= governor.min && governor.grass > quality.floor) { governor.grass = Math.max(quality.floor, governor.grass - 0.1); governor.thin?.(); governor.low = 0; governor.miss = 0.02; }
+  if (governor.low > 0.75 && r > governor.min) { governor.ceil = r; governor.ceilT = 30; r = Math.max(governor.min, r - 0.1); governor.low = 0; governor.miss = 0.02; }
+  else if (governor.high > 8 && r < governor.max && !(governor.ceilT > 0 && r + 0.1 >= governor.ceil - 1e-6)) { r = Math.min(governor.max, r + 0.1); governor.high = 0; }
   if (r !== governor.ratio) { governor.ratio = r; renderer.setPixelRatio(r); for (const fit of fitting) fit(); }
 }
 function fitView() {
@@ -291,8 +299,10 @@ const steer = createSteer();
 window.__steer = steer;
 // (and walking by the shoulders moved in turn, as the owner asked: walk.js; it took the place of the left hand's pinch)
 const shoulders = createShoulderWalk();
-// (MAGICIAN: seated jumping and crouching, from the head and shoulders)
-const bodyMoves = window.__bodyMoves = createBodyMoves();
+// (MAGICIAN: levitation: both palms up lifts, both pressed down crouches; it took the place of jumping and crouching
+//  from the head and shoulders, which the owner found too hard. Space held floats too, X crouches)
+const lev = window.__lev = createLevitate();
+let kbFloat = 0, kbHeld = 0, levFx = null;
 // (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
 //  so the player sees when the game thinks they are swinging)
 // (MAGICIAN: the wheel, faint, while both fists hold it: its rim and a mark turned as far as the hands have turned it)
@@ -315,7 +325,7 @@ window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
 // MAGICIAN: the webcam controls fitted to who plays (tune.js): calibration as play begins with the webcam (and B),
 // the tuning panel (T), and a line of numbers in the console every 10 s
-const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet, moves: () => ({ up: !walker.grounded, down: (walker.duck ?? 0) > 0.7 }) }) : null;
+const intro = hands && q.has('cam') && !capture ? createIntro({ hands, where: () => walker.feet, moves: () => ({ lift: walker.lift ?? 0, down: (walker.duck ?? 0) > 0.7 }) }) : null;
 window.__intro = intro;
 // MAGICIAN: how well the camera sees the player (shown while calibrating and in the lesson, and whenever it is poor)
 const camCheck = hands && q.has('cam') && !capture ? createCamCheck({ hands }) : null;
@@ -454,6 +464,10 @@ function tick(dt) {
   const inp = input.read(dt);
   if (deaf) { inp.move.x = inp.move.y = 0; inp.look.x = inp.look.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.cast = null; inp.spell = 0; inp.zoom = 0; inp.duel = null; inp.view = false; }
   if (inp.view && me) third = !third;
+  // (Space held a moment floats up while it is held, higher the longer: a tap is still a jump)
+  kbHeld = inp.jumpHeld ? kbHeld + dt : 0;
+  kbFloat = kbHeld > 0.35 ? Math.min(LEVITATE.max, kbFloat + 1.4 * dt) : 0;
+  inp.float = kbFloat;
   hands?.apply(inp, dt);
   // (a page being learnt: the gesture is only practised, the view stays on the page)
   if (window.__found?.teaching && hands?.stage !== 'idle') { inp.look.x = 0; inp.look.y = 0; }
@@ -462,10 +476,12 @@ function tick(dt) {
     const so = steer.step(dt, { head: hands.frame.head ?? null, left: null, ground: groundAt, feet: walker.feet, yaw: walker.yaw });
     // (MAGICIAN: a hand busy with a gesture (the Cleave, the wheel, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
-    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy);
+    // (floating or crouching by the palms, the arms do not walk; walking, or a hand holding water, nothing floats)
+    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch');
+    const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
+    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)), walker.lift ?? 0);
     walkMeter?.(shoulders);
-    const bm = bodyMoves.step(dt, hands.frame.pose ?? null, hands.stage !== 'idle' || hands.palmOn);
-    if (!tune?.calibrating) { if (bm.jump) inp.jump = true; if (bm.crouch) inp.crouch = true; }
+    if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
     wheelHud?.(hands.wheel);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
@@ -530,7 +546,9 @@ function tick(dt) {
   if (giant?.locked) { inp.move.x = 0; inp.move.y = 0; inp.jump = inp.jumpHeld = false; inp.sprint = false; inp.dash = false; inp.spell = 0; }
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
+  if ((walker.lift ?? 0) > 0.1) inp.jump = false;   // (floating: no jump off the air)
   walker.update(dt * (cleave?.pace ?? 1), inp);
+  if (!capture) { levFx ??= createLevFx({ fx, sound, camera, low: () => Boolean(window.__lowPower) }); levFx.update(dt, walker.feet, walker.lift ?? 0, walker.liftV ?? 0, hands?.frame ?? null, lev.floating || kbFloat > 0); }
   if (spells && !duel) gustOn(dt * (cleave?.pace ?? 1), inp);
   // (the title's eye: behind your own wizard and to his left, a little above his shoulder, swaying slowly. It looks
   // along the way he faces and a little to the left of it, so that he stands large in the right of the view with
@@ -561,7 +579,7 @@ function tick(dt) {
   // (and the Cleave's blows)
   if (cleave && (cleave.jolt.x || cleave.jolt.y || cleave.jolt.z)) { camera.rotateX(cleave.jolt.x); camera.rotateY(cleave.jolt.y); camera.rotateZ(cleave.jolt.z); }
   camera.updateMatrixWorld(true);
-  world.update(dt, walker.feet, camera, walker.speed);
+  world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
   staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
   if (me && !duel) {
     me.body.visible = third || wide > 0.03;
