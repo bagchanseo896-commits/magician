@@ -46,6 +46,7 @@ import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
 import { createSteer, TUNING } from './steer.js';
 import { createShoulderWalk } from './walk.js';
+import { createWave } from './wave.js';
 import { createBodyMoves } from './body.js';
 import { createTune } from './tune.js';
 import { createIntro } from './intro.js';
@@ -170,6 +171,8 @@ addEventListener('resize', fitView);
 const scene = new THREE.Scene();
 lap('start');
 const air = createAir();
+// (MAGICIAN: the touched water's wave field, read by the pond's surface: set by wave.js once it is made)
+Object.assign(air.uniforms, { tRipple: { value: null }, uRipO: { value: new THREE.Vector2() }, uRipS: { value: 24 }, uRipK: { value: 6 }, uRipOn: { value: 0 } });
 const world = await createWorld({ air, renderer, scene, say, turn });
 // (MAGICIAN: with the webcam, the sun's shadow is drawn at half the size, a quarter of the work)
 // (and the grass: the big instanced fields, so the governor can thin them when fewer pixels are not enough)
@@ -276,7 +279,7 @@ const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells
 window.__play = play;
 const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => book.learned(spell) }) : null;
 window.__nature = nature;
-let touch = null;   // (MAGICIAN: made once the sound is there, below)
+let touch = null, wave = null;   // (MAGICIAN: made once the sound is there, below)
 if (play) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
 if (found && q.has('allpages')) { found.learnAll(); if (play) { SPELLS.forEach((s, i) => { if (!s.sandbox) spells.learn(i); }); spells.select(SPELLS.findIndex((s) => s.key === 'cleave')); } }
 let mouseHeld = false;
@@ -360,6 +363,7 @@ if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
 // published; and, as a raised hand cannot wake a page's sound, a small note asking for one click until it is awake.
 const ambience = sound && !capture ? createAmbience(sound) : null;
 window.__ambience = ambience;
+if (play && hands) { wave = createWave({ renderer, air, world, camera, scene, fx, sound, onPlay: (k) => play.boost?.(k) }); window.__wave = wave; }
 if (play && hands) { touch = createTouch({ scene, world, camera, fx, air, near: (g) => nature?.near(g) ?? 0, rustle: (k) => ambience?.rustle(k) }); window.__touch = touch; }
 if (sound && !capture) {
   const note = document.createElement('div'); note.id = 'mg-sound';
@@ -507,6 +511,8 @@ function tick(dt) {
     play.update(dt, t);
     nature?.update(dt, t);
     touch?.update(dt, t.filter((s) => !s.mouse));
+    // (the water: each hand's index tip and shape; the left one even as a fist, to squeeze what it holds)
+    wave?.update(dt, [f.right && hands.stage === 'idle' ? { ...f.right.tip, shape: f.right.shape } : null, f.left ? { ...f.left.tip, shape: f.left.shape } : null]);
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)

@@ -28,6 +28,7 @@ Without `cam` it plays with the keyboard and mouse.
 | --- | --- |
 | Raise both fists and turn them like a steering wheel | The view turns: a little turn turns it slowly, more turns it faster. Open either hand to let go; it stops at once. A faint wheel shows while held. |
 | Sit up fast: head and shoulders popped up quickly | Jump. (Space on the keyboard.) |
+| At the pond: an open hand slapped down on the water, moved along it, lifted (to take water up), then turned, closed or thrown | Waves spread from the hand and meet; a slap splashes, a hand moved leaves a wake, a hand lifted holds water that drips, turned it pours, closed it squirts, thrown it flies. All of it counts toward learning Water. |
 | Lean down low and hold; sit up again | Crouch: the eye comes down and you go at half the pace; sitting up stands. (X on the keyboard.) |
 | Swing both arms big and in turn, as in a march | Walk forward, a step for each swing; a quicker rhythm is brisker, then a run. Small movements, one arm, both arms together or a hand busy with a gesture never walk. Stop swinging and you stand about half a second later. |
 | Right index up, then pinch thumb and index and draw, then let go | Cleave along the line drawn. A fist before the pinch puts it away. |

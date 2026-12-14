@@ -54,6 +54,8 @@ export function createPlay({ scene, world, camera, fx, spells, onRealize }) {
     wetMouse: false,
     /** the middle of the view is on the water within reach (a press there plays with it) */
     onWater() { return Boolean(waterAt(0.5, 0.5)); },
+    /** MAGICIAN: play gained from what a hand does to the water (wave.js: a slap, a scoop, a throw) */
+    boost(k) { if (phase === 'play') play = Math.min(PLAY.need, play + k); },
     /** rings where poured water comes down on water (the Water spell, spells.js onSplash) */
     splash(p, onWater, dt) { if (onWater && Math.random() < dt * 9) ripple(p, 1.2 + Math.random() * 1.6, 0.8); },
     /**

@@ -474,6 +474,8 @@ export async function createWorld({ air, scene, say, turn }) {
       vertexShader: /* glsl */ `varying vec3 vWorld; void main() { vWorld = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: AIR + GROUND + /* glsl */ `
         varying vec3 vWorld; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uSkyLow; uniform vec3 uSkyHigh;
+        // (MAGICIAN: the waves a hand makes (wave.js): a height for each point of a field over the pond)
+        uniform sampler2D tRipple; uniform vec2 uRipO; uniform float uRipS, uRipK, uRipOn;
         // Cracks in ice: long and nearly straight, running a few ways, each there for a stretch and then not, some
         // broad and some no more than a hair.
         float cracks(vec2 p) {
@@ -499,12 +501,24 @@ export async function createWorld({ air, scene, say, turn }) {
           vec2 f = xz * vec2(0.55, 1.6) + vec2(uNow * 0.35, 0.0);
           float r1 = aNoise(f), r2 = aNoise(f * 2.3 + 9.0 - vec2(uNow * 0.2, 0.0));
           vec3 N = normalize(vec3((r1 - 0.5) * 0.22, 1.0, (r2 - 0.5) * 0.22));
+          float wave = 0.0;
+          if (uRipOn > 0.5) {
+            vec2 ru = (xz - uRipO) / uRipS + 0.5;
+            if (ru.x > 0.0 && ru.x < 1.0 && ru.y > 0.0 && ru.y < 1.0) {
+              float e = 1.0 / 128.0;
+              float hl = texture2D(tRipple, ru - vec2(e, 0.0)).r, hr = texture2D(tRipple, ru + vec2(e, 0.0)).r, hd = texture2D(tRipple, ru - vec2(0.0, e)).r, hu = texture2D(tRipple, ru + vec2(0.0, e)).r;
+              wave = texture2D(tRipple, ru).r;
+              N = normalize(N + vec3((hl - hr) * uRipK, 0.0, (hd - hu) * uRipK));
+            }
+          }
           float fres = pow(1.0 - max(dot(V, N), 0.0), 3.0);
           vec3 bed = mix(uShallow, uDeep, smoothstep(0.0, 0.6, depth));
           vec3 refl = mix(uSkyLow, uSkyHigh, clamp(reflect(-V, N).y * 1.4, 0.0, 1.0));
           vec3 col = mix(lit(bed, 0.75, 1.0), refl * 1.05, clamp(0.12 + fres * 0.85, 0.0, 1.0));
           // painted streaks of light on it, and where the sun is, glints
           col += vec3(1.0) * smoothstep(0.6, 0.74, r1 * 0.6 + r2 * 0.4) * 0.07;
+          // (the crests of a hand's waves catch the light, and the light they bend lies bright on the bed under them)
+          col += vec3(0.85, 0.95, 1.0) * clamp(-wave * 3.0, 0.0, 0.35) + uShallow * clamp(abs(wave) * 2.0, 0.0, 0.2);
           col += uSunCol * smoothstep(0.93, 0.97, aNoise(xz * vec2(3.0, 9.0) + vec2(uNow * 1.1, uNow * 0.3))) * pow(max(dot(reflect(-V, N), uSun), 0.0), 6.0) * 5.0;
           // a pale line where it meets the land
           float foam = 1.0 - smoothstep(0.02, 0.09, depth + (aNoise(xz * 4.0 + uNow * 0.25) - 0.5) * 0.06);
