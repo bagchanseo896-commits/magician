@@ -30,7 +30,7 @@ const still = () => [{ x: 0.5, y: 0.5 }];
 const flintAt = () => new THREE.Vector3(FLINT.at[0], 0, 3 + FLINT.at[1]);
 const strike = (r, n = 3) => { for (let k = 0; k < n; k++) { run(r, 0.15, () => [{ hit: { point: flintAt() }, right: true }]); run(r, 0.3, () => []); } };
 
-for (const key of ['fire', 'wind']) {
+for (const key of ['fire']) {
   test(`${key}: played with quickly it is learnt; a still hand is not enough`, () => {
     const spot = { key, r: 1.6, way: 'fast', colour: [1, 1, 1] };
     const a = rig(spot); if (key === 'fire') strike(a); run(a, 25, wave); assert.ok(a.known.includes(idx(key)), `play ${a.nature.places[0].play.toFixed(2)}`);
@@ -64,4 +64,10 @@ test('fire: fanned cold, it does not wake; struck on the flint three times, it c
   const b = rig(spot); strike(b, 2); assert.ok(b.nature.places[0].lit < 1, 'two strikes are not enough');
   strike(b, 1); assert.ok(b.nature.places[0].lit >= 1, 'three are');
   const c = rig(spot); run(c, 2, () => [{ hit: { point: flintAt() }, right: true }]); assert.ok(c.nature.places[0].lit < 0.5, 'a hand resting on it strikes once');
+});
+
+test('wind: no hand finds it; the wind catching a fall from the ledge does (fell)', () => {
+  const spot = { key: 'wind', r: 2.8, way: 'fall', colour: [1, 1, 1] };
+  const a = rig(spot); run(a, 25, wave); assert.equal(a.known.length, 0);
+  a.nature.fell(); run(a, 4, () => []); assert.ok(a.known.includes(idx('wind')));
 });

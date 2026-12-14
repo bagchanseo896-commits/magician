@@ -4,9 +4,9 @@
 //           again: MAGICIAN, from the owner) it sparks into the tinder, which catches on the third; then fanned (a hand
 //           moved quickly over it) the embers wake: sparks, then small flames, then sparks that follow the hand.
 //           -> Fire is known.
-//   Wind    a patch of dandelion clocks on the slope. Swept through (a hand drawn across them) the seeds blow off the
-//           way the hand went, and the clocks come back; later lines of wind show and the seeds wind round the hand.
-//           -> Wind is known.
+//   Wind    MAGICIAN, from the owner: a ledge on the hill (meadow/world.js LEDGE), dandelion clocks at its foot. Stepped
+//           off it, the wind catches the fall and carries it into a glide down to the clocks, whose seeds fly up round.
+//           -> Wind is known (main.js tells: fell()).
 //   Growth  a wilted sprout among stones. Held over quietly (a hand kept still by it), it lifts and greens, leaves
 //           open, and at the last a flower. -> Growth is known.
 // The same as the water each time: touched where a hand's index tip is as seen (or the middle of the view with the
@@ -19,7 +19,7 @@ import { SPELLS } from './spells.js';
 /** Where each is, and how it is played with: fast (moved quickly over it) or still (held still by it). Tuning. */
 export const SPOTS = [
   { key: 'fire', x: -4.5, z: 17.5, r: 1.6, way: 'fast', colour: [1, 0.55, 0.18] },
-  { key: 'wind', x: 4.5, z: 12.5, r: 2.8, way: 'fast', colour: [0.88, 1, 0.94] },
+  { key: 'wind', x: -13.5, z: 72, r: 2.8, way: 'fall', colour: [0.88, 1, 0.94] },   // (MAGICIAN: under the ledge: found by falling from it, main.js)
   { key: 'growth', x: -7.5, z: 24, r: 1.4, way: 'still', colour: [0.55, 1, 0.35] },
 ];
 export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 18, stillBelow: 0.35, slack: 1.2 };
@@ -100,6 +100,8 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
     touchRight: false,
     touchMouse: false,
     /** the middle of the view is on one of the places, not yet known (a mouse press there plays, main.js) */
+    /** MAGICIAN: the wind has caught a fall from the ledge and set them down: Wind is known (its light gathers) */
+    fell() { const p = places.find((q) => q.key === 'wind'); if (p && p.phase === 'play' && !spells.known.includes(p.i)) { p.phase = 'rising'; p.t = 0; for (const c of p.clocks) c.full = 0; } },
     onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack)); },
     update(dt, touches) {
       api.touchRight = false; api.touchMouse = false;
@@ -128,6 +130,7 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
           if (near < 20 && Math.random() < dt * 1.5) fx.spawn({ kind: 3, x: fl.x + rnd(0.1), y: p.root.position.y + 0.2, z: fl.z + rnd(0.1), vy: 0.3, life: 0.5, size: [0.05, 0.02], colour: [1, 0.9, 0.7] });
           continue;
         }
+        if (p.way === 'fall') continue;   // (no hand finds it)
         let touched = null;
         for (const { s, g } of pts) if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { touched = g; if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; break; }
         if (!touched) { p.last = null; p.play = Math.max(0, p.play - NATURE.fade * dt); continue; }

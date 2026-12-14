@@ -38,7 +38,7 @@ export class Walker {
   }
 
   update(dt, inp) {
-    const w = this.world, f = this.feet;
+    const w = this.world, f = this.feet, px = f.x, pz = f.z;
     this.yaw -= inp.look.x;
     this.pitch = THREE.MathUtils.clamp(this.pitch + inp.look.y, -1.35, 1.35);
     this.turned.set(inp.look.x, inp.look.y);
@@ -63,6 +63,9 @@ export class Walker {
     { const dx = f.x - w.home[0], dz = f.z - w.home[1], d = Math.hypot(dx, dz); if (d > w.edge) { f.x = w.home[0] + (dx / d) * w.edge; f.z = w.home[1] + (dz / d) * w.edge; } }
     // the ground, and leaving it
     const g = (w.walk ?? w.ground)(f.x, f.z, f.y), kit = this.kit;
+    // (MAGICIAN: off an edge: the ground falling away far more steeply than a slope is walked (the ledge's cliff),
+    //  they fall, rather than being set down it a step at a time)
+    if (this.grounded && !(this.lift > 0) && f.y - g > Math.max(0.12, 2.5 * Math.hypot(f.x - px, f.z - pz))) { this.grounded = false; this.air = 0; this.vel.y = 0; }
     if (!kit) {
       if (this.grounded) {
         if (inp.jump && !inp.crouch) { this.vel.y = 4.6; this.grounded = false; this.air = 0; } else f.y = g;
@@ -88,12 +91,16 @@ export class Walker {
         if (f.y <= g && this.vel.y <= 0) { f.y = g; this.landed = Math.min(1, -this.vel.y / 9); this.vel.y = 0; this.grounded = true; }
       }
     }
+    // (MAGICIAN: caught by the wind (inp.catch: the slowest fall, m/s; inp.carry: carried on the way they look, m/s))
+    if ((inp.catch ?? 0) > 0 && !this.grounded) { if (this.vel.y < -inp.catch) this.vel.y += (-inp.catch - this.vel.y) * Math.min(1, dt * 20); f.x += Math.sin(this.yaw) * (inp.carry ?? 0) * dt; f.z += Math.cos(this.yaw) * (inp.carry ?? 0) * dt; }
     // (MAGICIAN: levitation: held up at the height asked for (inp.float, m above the ground: levitate.js), eased up
     //  and eased down with no overshoot, bobbing a little; let go, they sink softly back down and land)
     const ask = inp.float ?? 0;
     if (ask > 0 || (this.lift ?? 0) > 0) {
       const before = this.lift ?? 0;
-      [this.lift, this.liftV] = easeHeight(before, this.liftV ?? 0, ask, dt, ask > before ? 2.4 : 2);
+      [this.lift, this.liftV] = easeHeight(before, this.liftV ?? 0, ask, dt, ask > before ? 2.4 : inp.glide ? 0.5 : 2);
+      // (MAGICIAN: Wind's page open, let go high up: they glide down, carried on the way they look)
+      if (inp.glide && ask < before && this.lift > 0.3) { f.x += Math.sin(this.yaw) * inp.glide * dt; f.z += Math.cos(this.yaw) * inp.glide * dt; }
       if (this.lift < 0.015 && ask <= 0) { if (before > 0.2) this.landed = Math.min(1, 0.3 + before * 0.1); this.lift = 0; this.liftV = 0; }
       else {
         const bob = Math.sin(performance.now() / 1000 * 1.8) * 0.05 * Math.min(1, this.lift / 0.6);

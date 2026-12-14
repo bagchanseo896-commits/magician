@@ -14,7 +14,7 @@
 //   ?first         begins seen through your own eyes, not from behind your wizard (V changes the view)
 import * as THREE from 'three';
 import { createAir, SUN } from './air.js';
-import { createWorld } from './meadow/world.js';
+import { createWorld, LEDGE } from './meadow/world.js';
 import { createStaff } from './staff.js';
 import { createPage } from './page.js';
 import { Walker, BOB } from './player.js';
@@ -359,7 +359,10 @@ window.__steer = steer;
 const shoulders = createShoulderWalk();
 // (MAGICIAN: levitation: both palms up lifts, both pressed down crouches; it took the place of jumping and crouching
 //  from the head and shoulders, which the owner found too hard. Space held floats too, X crouches)
-const lev = window.__lev = createLevitate();
+// (MAGICIAN: Wind's page open, it lifts far higher (WIND_LIFT): the owner's Wind spell. Its own settings over the tuned ones)
+const WIND_LIFT = { max: 12, gain: 30, glide: 3.5 };
+const levT = Object.create(LEVITATE);
+const lev = window.__lev = createLevitate(levT);
 // (MAGICIAN: the hands in the world, and touching with them (reach.js, hand3d.js); ?nohands3d: the old way, a finger pointed)
 const hands3d = hands && q.has('cam') && !capture && !q.has('nohands3d');
 const hand3d = hands3d ? createHand3D(scene) : null;
@@ -371,10 +374,16 @@ const handOn = [false, false], handBase = [0, 0], bookHand = new THREE.Vector3()
 let leanWant = 0;
 const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
   const fx = Math.sin(walker.yaw), fz = Math.cos(walker.yaw), f = walker.feet;
-  for (const s of [0.5, 1.1, REACH.ahead]) { const x = f.x + fx * s, z = f.z + fz * s; if (world.ground(x, z) < world.water) return true; if (nature?.places?.some((p) => p.phase === 'play' && Math.hypot(x - p.x, z - p.z) < p.r + 0.6)) return true; }
+  for (const s of [0.5, 1.1, REACH.ahead]) { const x = f.x + fx * s, z = f.z + fz * s; if (world.ground(x, z) < world.water) return true; if (nature?.places?.some((p) => p.phase === 'play' && p.way !== 'fall' && Math.hypot(x - p.x, z - p.z) < p.r + 0.6)) return true; }
   return false; }; })();
 window.__reach = { REACH, world, eye: camera.position, pts: handPts, on: handOn, get want() { return leanWant; }, get lean() { return walker.lean ?? 0; } };
 let kbFloat = 0, kbHeld = 0, levFx = null;
+// (MAGICIAN: the wind about one carried by it: pale streaks and seeds blown past, around and a little ahead)
+let windCatch = false;
+const windStreak = (k) => { const e = camera.position, a = Math.random() * 6.283, r = 0.8 + 1.8 * Math.random(), fx_ = Math.sin(walker.yaw), fz_ = Math.cos(walker.yaw), ahead = 1.5 + 2.5 * Math.random();
+  // (seen in front: long pale lines of air rushing up and back past the eye, and seeds carried with them)
+  const line = Math.random() < 0.7;
+  fx.spawn({ kind: line ? 5 : 4, x: e.x + fx_ * ahead + Math.cos(a) * r * Math.abs(fz_), y: e.y - 1.5 + 3 * Math.random(), z: e.z + fz_ * ahead + Math.cos(a) * r * Math.abs(fx_), vx: -fx_ * 3 * k, vy: 3.5 * k, vz: -fz_ * 3 * k, life: 0.7, size: line ? [0.018, 0.018] : [0.035, 0.04], colour: [0.92, 1, 0.96], alpha: line ? 0.7 : 0.9, rot: line ? 22 : 0, spin: 3 }); };
 // (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
 //  so the player sees when the game thinks they are swinging)
 // (MAGICIAN: the wheel, faint, while both fists hold it: its rim and a mark turned as far as the hands have turned it)
@@ -671,6 +680,22 @@ function tick(dt) {
   // (the Cleave's stopped and slowed time is his as well: he walks, jumps and falls as slowly as the world goes, and
   // only his look is his own. Otherwise he ran about at full speed among things hanging in the air.)
   if ((walker.lift ?? 0) > 0.1) inp.jump = false;   // (floating: no jump off the air)
+  // (MAGICIAN: Wind, the spell: its page open, levitation goes up to 12 m; let go up there, they glide down)
+  { const windOpen = spells?.key === 'wind';
+    if (lev.mode === 'none') { levT.max = windOpen ? WIND_LIFT.max : LEVITATE.max; levT.gain = windOpen ? WIND_LIFT.gain : LEVITATE.gain; }
+    inp.glide = windOpen && lev.mode !== 'float' && (walker.lift ?? 0) > 1.5 ? WIND_LIFT.glide : (inp.glide && (walker.lift ?? 0) > 0.3 ? inp.glide : 0);
+    if (inp.glide && Math.random() < dt * 14) windStreak(1.2); }
+  // (MAGICIAN: Wind, found: stepped off the ledge, the wind catches the fall and carries it into a glide; set down at
+  //  the foot, Wind is known. It catches a fall from there every time)
+  { const f = walker.feet, dl = Math.hypot(f.x - LEDGE[0], f.z - LEDGE[1]);
+    if (!walker.grounded && dl < 16 && (walker.vel?.y ?? 0) < -2 && f.y - world.ground(f.x, f.z) > 2) windCatch = true;
+    if (windCatch) {
+      inp.catch = 1.7; inp.carry = 3.4;
+      for (let q = Math.floor(dt * 45 + Math.random()); q > 0; q--) windStreak(1.6);
+      if (walker.grounded) { windCatch = false; inp.catch = 0; nature?.fell?.(); sound?.cue('catch'); }
+    } else inp.catch = 0;
+    // (the lip glints, when one is near and Wind not yet known, so it is found)
+    if (nature?.places?.some((p) => p.key === 'wind' && p.phase === 'play') && Math.hypot(camera.position.x - LEDGE[0], camera.position.z - LEDGE[1]) < 45 && Math.random() < dt * 3) fx.spawn({ kind: 3, x: LEDGE[0] + (Math.random() - 0.5) * 3, y: world.ground(LEDGE[0] + 1, LEDGE[1]) + 0.4 + Math.random(), z: LEDGE[1] + (Math.random() - 0.5) * 3, vy: 0.3, life: 0.6, size: [0.09, 0.03], colour: [0.88, 1, 0.94] }); }
   walker.update(dt * (cleave?.pace ?? 1), inp);
   fx.budget = window.__lowPower ? 0.5 : 1;
   // (the page's sheet smoothed with 4 samples; ?msaa=N to try others: none on battery measured no better)
@@ -799,6 +824,8 @@ const lab = window.lab = {
   setInput(fn) { input.override = fn; },
   /** Puts them at (x, z), facing (fx, fz). */
   teleport(x, z, fx, fz) { walker.place(x, z, Math.atan2(fx - x, fz - z)); tick(1 / 60); },
+  /** MAGICIAN: the player, for checks */
+  get walker() { return walker; },
   /** A fixed view for stills: eye and what it looks at. Call with nothing to see through their eyes again. */
   view(eye, target) { free = eye ? { position: new THREE.Vector3(...eye), target: new THREE.Vector3(...target) } : null; },
 };

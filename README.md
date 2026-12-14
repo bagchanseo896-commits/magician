@@ -4,7 +4,7 @@
 
 A first-person game of finding magic in a meadow, played with your hands and body in front of a webcam.
 You start knowing one spell, Cleave. The others are not found on pages: you come to them by playing with the world.
-Stir the pond until the water answers, strike the flint by a cold campfire and fan its embers, sweep through dandelions, or hold a hand still over a
+Stir the pond until the water answers, strike the flint by a cold campfire and fan its embers, step off the ledge on the hill's west side and let the wind catch you, or hold a hand still over a
 wilted sprout.
 
 Built on **Small Magic v2.2.1 by Patch (MIT)**: its meadow, effects and destruction are used as they were released
@@ -29,6 +29,7 @@ Without `cam` it plays with the keyboard and mouse.
 | Raise both fists and turn them like a steering wheel | The view turns: a little turn slowly, more faster. Open either hand: it stops at once. A faint wheel shows while held. | Squeezing held water (a fist while a hand holds water takes no wheel); fists resting low |
 | Swing both arms big and in turn, as in a march | Walk forward, a step (0.7 m) for each swing; brisker, then a run. | One arm raised, both arms raised together (floating), small movements; nothing walks while floating or crouching |
 | Both hands open, palms up to the sky, at one height, held a moment; then raised or lowered | Levitate: up as far as the hands are raised (up to 3.5 m), down as they are lowered; palms turned or hands down: you sink softly and land. (Space held.) | Open hands to the camera; a hand on the water (it does not take then); walking |
+| (Wind's page open) the same, palms up and raised | Levitate up to 12 m; palms turned or hands down up there, glide down and forward. | |
 | Both palms down to the ground, pressed down low (below the chest), held | Crouch: the eye comes down, half pace; raise the hands to stand. (X.) | Hands resting low but not turned down |
 | Left thumb and index pinched, dragged sideways, let go | The spellbook's page curls after the hand; let go past a third of the way and it turns, short of that it falls back. ([ and ].) | Floating or crouching (no page is taken then); a fist |
 | Your hands are in the world, at arm's length, where the camera sees them; reached out, further. A hand touches only what it is in: a trunk or leaves an arm away, the grass, the water. At the water's edge (or a place to play with), lower an open hand: you kneel and lean over, and the hand goes in | Leaves shake, grass parts, the water rings round every finger in it. (`?nohands3d`: the old way, a fingertip pointed far off.) | A right index pointing (a spell's start: it touches nothing); walking, floating, the wheel, a page |
