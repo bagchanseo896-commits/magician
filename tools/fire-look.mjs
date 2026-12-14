@@ -26,7 +26,7 @@ try {
   });
   await p.waitForTimeout(4000);
   const set = (x, y) => p.evaluate(([x, y]) => { window.__g = window.__mk(x, y); }, [x, y]);
-  const fire = () => p.evaluate(() => { const f = window.__nature.places.find((q) => q.key === 'fire'); return { lit: +f.lit.toFixed(2), play: +f.play.toFixed(2), phase: f.phase, lean: +(window.__reach.lean).toFixed(2) }; });
+  const fire = () => p.evaluate(() => { const f = window.__nature.places.find((q) => q.key === 'fire'); const r = window.__reach, pts = r.on[1] ? r.pts[1] : []; let low = 99, dfl = 99; for (const q of pts) { low = Math.min(low, q.y - r.world.ground(q.x, q.z)); dfl = Math.min(dfl, Math.hypot(q.x - window.__fl.x, q.z - window.__fl.z)); } return { lit: +f.lit.toFixed(2), off: +Math.min(9, f.off).toFixed(2), was: f.was, low: +low.toFixed(2), dfl: +dfl.toFixed(2), phase: f.phase, lean: +(window.__reach.lean).toFixed(2) }; });
   // (where on the view a low hand lands on the flint: looked for)
   let best = null;
   for (const y of [0.74, 0.8, 0.86, 0.92]) for (const x of [0.42, 0.5, 0.58, 0.66]) {
@@ -35,7 +35,7 @@ try {
     if (!best || d < best.d) best = { x, y, d };
   }
   console.log('flint is under', JSON.stringify(best), JSON.stringify(await p.evaluate(() => ({ fr: Boolean(window.__hands.frame?.right), pts: window.__hands.frame?.right?.pts?.length, on: window.__reach.on, lean: window.__reach.lean, want: window.__reach.want }))));
-  for (let k = 0; k < 3; k++) { await set(best.x, best.y - 0.3); await p.waitForTimeout(600); await set(best.x, best.y); await p.waitForTimeout(600); console.log('struck', k + 1, JSON.stringify(await fire())); if (k === 0) await p.screenshot({ path: 'shots/fire/1-struck.jpg', quality: 86 }); }
+  for (let k = 0; k < 3; k++) { await set(best.x, best.y - 0.3); await p.waitForTimeout(600); console.log('  up', JSON.stringify(await fire())); await set(best.x, best.y); await p.waitForTimeout(600); console.log('struck', k + 1, JSON.stringify(await fire())); if (k === 0) await p.screenshot({ path: 'shots/fire/1-struck.jpg', quality: 86 }); }
   await p.screenshot({ path: 'shots/fire/2-caught.jpg', quality: 86 });
   for (let i = 0; i < 700 && (await fire()).phase === 'play'; i++) { await set(best.x - 0.12 + 0.12 * Math.sin(i / 2), best.y - 0.02); await p.waitForTimeout(40); }
   console.log('fanned', JSON.stringify(await fire()));

@@ -373,7 +373,7 @@ const handPts = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vect
 //  from the palm's size, which jumps a little with each picture, does not shake them; touching uses where they are read)
 const handShown = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3())), shownOn = [false, false];
 const handOn = [false, false], handBase = [0, 0], bookHand = new THREE.Vector3();
-let leanWant = 0;
+let leanWant = 0, leanKeep = 0;
 const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
   const fx = Math.sin(walker.yaw), fz = Math.cos(walker.yaw), f = walker.feet;
   for (const s of [0.5, 1.1, REACH.ahead]) { const x = f.x + fx * s, z = f.z + fz * s; if (world.ground(x, z) < world.water) return true; if (nature?.places?.some((p) => p.phase === 'play' && p.way !== 'fall' && Math.hypot(x - p.x, z - p.z) < p.r + 0.6)) return true; }
@@ -651,7 +651,9 @@ function tick(dt) {
     if (f.left && (hands3d || f.left.shape !== 'fist') && !hands.paging) t.push({ ...f.left.tip, hit: hitOf(0) });
     // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
     const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.mode !== 'none' || hands.palmOn || hands.paging || hands.stage !== 'idle';
-    leanWant = leanWanted(f, aheadOf(), leanBusy);
+    // (MAGICIAN: a hand lifted a little, to strike or to take again, does not straighten them up at once: the lean is kept
+    //  a moment after the hand goes up, unless something else wants the hands)
+    { const w = leanWanted(f, aheadOf(), leanBusy); leanKeep = w > 0 ? 0.8 : leanBusy ? 0 : Math.max(0, leanKeep - dt); leanWant = w > 0 ? w : leanKeep > 0 && (f.left || f.right) ? leanWant : 0; }
     walker.lean = (walker.lean ?? 0) + (leanWant - (walker.lean ?? 0)) * Math.min(1, dt * REACH.rate);
     walker.leanDrop = REACH.drop; walker.leanTilt = REACH.tilt; walker.leanAhead = REACH.forward;
     if (!f.right && !f.left && mouseHeld) t.push({ x: 0.5, y: 0.5, mouse: true });

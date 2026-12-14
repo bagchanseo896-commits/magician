@@ -1,15 +1,15 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // More of the world to play with until it answers (as play.js does with the pond's water), one place for each:
 //   Fire    a cold campfire by the path, a flint stone beside it. Struck (a hand brought down onto the flint, again and
-//           again: MAGICIAN, from the owner) it sparks into the tinder, which catches on the third; then fanned (a hand
-//           moved quickly over it) the embers wake: sparks, then small flames, then sparks that follow the hand.
-//           -> Fire is known.
+//           again: MAGICIAN, from the owner) it sparks into the tinder, which catches on the third: lit by one's own
+//           hand, Fire is known (with the webcam). With keys: fanned (a hand moved quickly over it) the embers wake:
+//           sparks, then small flames, then sparks that follow the hand. -> Fire is known.
 //   Wind    MAGICIAN, from the owner: a ledge on the hill (meadow/world.js LEDGE), dandelion clocks at its foot. Stepped
 //           off it, the wind catches the fall and carries it into a glide down to the clocks, whose seeds fly up round.
 //           -> Wind is known (main.js tells: fell()).
 //   Growth  a wilted sprout among stones. Held over quietly (a hand kept still by it), it lifts and greens, leaves
 //           open, and at the last a flower. -> Growth is known.
-//           MAGICIAN, from the owner, with the webcam's hands in the world (byHand): by the stream, a fruit bush and a
+//           MAGICIAN, from the owner, with the webcam's hands in the world (byHand): by the stream, a fruit tree and a
 //           ring of stones round bare earth. A fruit closed in a hand is picked; held closed, it is squeezed until a
 //           seed is left in the hand; the hand opened over the earth plants it; water brought to it (Water, moved by
 //           the hand: tkwater.js) and poured or thrown on it, it sprouts, grows and flowers. -> Growth is known.
@@ -31,7 +31,7 @@ export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 18, s
  *  on it (m), how much each strike lights the tinder (three catch it), the least time between strikes (s), and how fast
  *  a part-lit tinder goes cold again (a second); off: how long no hand must be on it before the next (s), so a hand
  *  resting on it, seen on and off at its edge, strikes once */
-export const FLINT = { at: [0.95, 0.35], near: 0.5, per: 0.4, every: 0.3, off: 0.18, cold: 0.03 };
+export const FLINT = { at: [0.95, 0.35], near: 0.5, per: 0.4, every: 0.3, off: 0.18, cold: 0.03, drop: 0.06 };
 /** One frame of the flint: whether each hand is on it now; a strike is a hand coming onto it (not one resting on it). Pure. */
 export function strikesOf(on, was, cool, off = Infinity, T = FLINT) { let n = 0; for (let k = 0; k < on.length; k++) if (on[k] && !was[k] && cool <= 0 && off >= T.off && n === 0) n = 1; return n; }
 
@@ -92,10 +92,12 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
         p.sprout.visible = false; p.way = 'hand'; p.watered = false; p.planted = false;
         const earth = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18).rotateX(-Math.PI / 2), lambert('#5a3d26', 0.2)); earth.position.y = 0.025; p.root.add(earth);
         p.bush = new THREE.Group(); p.bush.position.set(1.35, 0, 0.9); p.root.add(p.bush);
-        const leafy = lambert('#3f7a2a', 0.35);
-        for (const [x, y, z, r] of [[0, 0.45, 0, 0.42], [0.25, 0.75, 0.1, 0.34], [-0.22, 0.8, -0.05, 0.32], [0.05, 1.05, -0.1, 0.28]]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafy); m.position.set(x, y, z); p.bush.add(m); }
+        // (MAGICIAN, from the owner: a tree's fruit: a small fruit tree, its fruit hanging low enough to reach)
+        const leafy = lambert('#3f7a2a', 0.35), bark = lambert('#6b4a30', 0.3);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 1.7, 7), bark); trunk.position.y = 0.85; p.bush.add(trunk);
+        for (const [x, y, z, r] of [[0, 1.75, 0, 0.62], [0.42, 1.55, 0.12, 0.45], [-0.4, 1.6, -0.08, 0.46], [0.05, 2.05, -0.12, 0.42], [0.1, 1.45, 0.35, 0.36]]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafy); m.position.set(x, y, z); p.bush.add(m); }
         const red = new THREE.MeshLambertMaterial({ color: '#d8302a', emissive: '#d8302a', emissiveIntensity: 0.55 });
-        p.fruits = [[-0.3, 1.05, 0.28], [0.32, 1.12, 0.3], [0.02, 1.3, 0.22], [0.42, 0.85, -0.18]].map((at) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), red); m.position.fromArray(at); p.bush.add(m); return { m, home: new THREE.Vector3().fromArray(at), state: 'on', hand: -1, sq: 0, back: 0, vy: 0 }; });
+        p.fruits = [[-0.32, 1.2, 0.38], [0.35, 1.15, 0.42], [0.05, 1.25, 0.55], [0.5, 1.3, -0.2]].map((at) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), red); m.position.fromArray(at); p.bush.add(m); return { m, home: new THREE.Vector3().fromArray(at), state: 'on', hand: -1, sq: 0, back: 0, vy: 0 }; });
         p.seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6).scale(0.8, 0.6, 1.2), lambert('#7a5530', 0.4)); p.seed.visible = false; scene.add(p.seed);
         p.seedState = 'none'; p.seedHand = -1;
       }
@@ -146,9 +148,21 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
           const on = pts.map(({ g }) => Boolean(g && Math.hypot(g.x - fl.x, g.z - fl.z) < FLINT.near));
           pts.forEach(({ s, g }) => { if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; } });
           p.cool -= dt;
-          if (strikesOf(on, p.was, p.cool, p.off)) strike(p, fl);
+          if (hand3) {
+            // (MAGICIAN: with the hands in the world, a strike is a hand coming down onto the flint: its lowest point, over
+            //  the flint and at the ground, having come down FLINT.drop or more since it was last highest; it must rise
+            //  again before the next. Not whether it left the ground, which a hand reaching low hardly does)
+            p.top ??= [null, null];
+            for (let k = 0; k < 2; k++) {
+              if (!hand3.on?.[k]) { p.top[k] = null; continue; }
+              let q = hand3.pts[k][0]; for (const v of hand3.pts[k]) if (v.y < q.y) q = v;
+              const onFl = Math.hypot(q.x - fl.x, q.z - fl.z) < FLINT.near && q.y < world.ground(q.x, q.z) + 0.1;
+              p.top[k] = p.top[k] === null ? q.y : Math.max(q.y, p.top[k] - dt * 0.4);
+              if (onFl && p.top[k] - q.y > FLINT.drop && p.cool <= 0) { strike(p, fl); p.top[k] = q.y; }
+            }
+          } else if (strikesOf(on, p.was, p.cool, p.off)) strike(p, fl);
           // (lifted away: no hand touching anything near the flint, not just slid off its edge)
-          p.off = pts.some(({ g }) => g && Math.hypot(g.x - fl.x, g.z - fl.z) < FLINT.near * 2.5) ? 0 : p.off + dt;
+          p.off = pts.some(({ g }) => g && Math.hypot(g.x - fl.x, g.z - fl.z) < FLINT.near * 1.6) ? 0 : p.off + dt;
           p.was = on;
           if (p.lit < 1) p.lit = Math.max(0, p.lit - FLINT.cold * dt);
           // (the flint glints now and then, so it is found)
@@ -238,6 +252,8 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
       // (caught: a soft whump, a little flame and smoke-coloured sparks, and the embers glow)
       for (let q = 0; q < 40; q++) fx.spawn({ kind: q < 26 ? 0 : 1, x: p.x + rnd(0.25), y: p.root.position.y + 0.12, z: p.z + rnd(0.25), vx: rnd(0.3), vy: 0.6 + 1.4 * Math.random(), vz: rnd(0.3), life: 0.5 + 0.5 * Math.random(), size: [0.05, 0.09], colour: [1, 0.6, 0.2] });
       sound?.cue?.('catch');
+      // (MAGICIAN, from the owner: lighting it yourself with the stones is the realisation: Fire is known as it catches)
+      if (byHand) { p.play = 1; p.phase = 'rising'; p.t = 0; p.at = new THREE.Vector3(p.x, p.root.position.y + 0.3, p.z); }
     }
   }
 
