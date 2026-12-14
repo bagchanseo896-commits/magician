@@ -57,7 +57,10 @@ export function createTKWater({ scene, camera, world, fx, wave, onSplash, pourTo
     return to.copy(camera.position).addScaledVector(ndc, 1.0);
   };
 
+  // (MAGICIAN: drawn in the frames the world is warmed in, so its program is built then, not on the first lift)
+  let warmOn = false;
   const api = {
+    warm(on) { warmOn = on; orb.visible = on; },
     get active() { return phase !== 'none'; },
     get phase() { return phase; },
     get at() { return pos; },
@@ -78,7 +81,7 @@ export function createTKWater({ scene, camera, world, fx, wave, onSplash, pourTo
         else if (e === 'burst') { phase = 'none'; for (let i = 0; i < 70; i++) { tmp.set(rnd(1), rnd(1), rnd(1)).normalize().multiplyScalar(2.5 + R() * 2.5); fx.spawn({ kind: 3, x: pos.x, y: pos.y, z: pos.z, vx: tmp.x, vy: tmp.y + 1, vz: tmp.z, life: 0.7 + R() * 0.7, size: [0.05, 0.022], colour: [0.62, 0.84, 1], grav: -9, drag: 0.6 }); } wave?.burst?.(0.8, 2200, 0.45); }
         else if (e === 'return') { phase = 'returning'; t = 0; to.copy(pos); const at = pourTo?.(pos); if (at) from.copy(at); wave?.burst?.(0.3, 600, 0.5); }   // (MAGICIAN: given back over something that wants it (a seed planted), poured on that)
       }
-      if (phase === 'none') { orb.visible = false; return; }
+      if (phase === 'none') { orb.visible = warmOn; return; }
       let r = T.size, sx = 1, sy = 1, sz = 1, wob = 0.03;
       if (phase === 'lifting') {
         t = Math.min(1, t + dt / T.liftTime); amount = t;

@@ -839,26 +839,30 @@ export async function createRuin({ air, meadow, scene, fx, say, turn }) {
     },
     /** How far along a line from o (the meadow's own measures) the first block is, within `max`; or null. */
     ray(o, d, max) {
-      const po = toPhys(o), best = { t: max, any: false };
+      // (MAGICIAN: asked every frame (where the spell would land): nothing made, and a block the line passes clear of,
+      //  by its round size, is passed over before it is turned into its own frame)
+      const ox = o.x, oy = -o.z, oz = o.y, dx = d.x, dy = -d.z, dz = d.y;
+      let bestT = max, any = false;
       for (let k = 0; k < ids.length; k++) {
         const h = s.pieces[ids[k]].size;
-        P.set(po[0] - pos[k * 3], po[1] - pos[k * 3 + 1], po[2] - pos[k * 3 + 2]);
+        const px = ox - pos[k * 3], py = oy - pos[k * 3 + 1], pz = oz - pos[k * 3 + 2];
         // (a quick look first: is the line anywhere near it)
-        const along = -(P.x * d.x + P.y * -d.z + P.z * d.y);
-        if (along < -1 || along > best.t + 1) continue;
-        local(k, P, loc); local(k, P.set(d.x, -d.z, d.y), dl);
-        let t0 = 0, t1 = best.t, hit = true;
+        const along = -(px * dx + py * dy + pz * dz);
+        if (along < -1 || along > bestT + 1) continue;
+        if (px * px + py * py + pz * pz - along * along > (h[0] * h[0] + h[1] * h[1] + h[2] * h[2]) / 4) continue;
+        P.set(px, py, pz); local(k, P, loc); local(k, P.set(dx, dy, dz), dl);
+        let t0 = 0, t1 = bestT, hit = true;
         for (let a = 0; a < 3 && hit; a++) {
           const lo = loc.getComponent(a), dd = dl.getComponent(a), half = h[a] / 2;
           if (Math.abs(dd) < 1e-6) { if (Math.abs(lo) > half) hit = false; continue; }
           let ta = (-half - lo) / dd, tb = (half - lo) / dd;
-          if (ta > tb) [ta, tb] = [tb, ta];
+          if (ta > tb) { const sw = ta; ta = tb; tb = sw; }
           t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
           if (t0 > t1) hit = false;
         }
-        if (hit) { best.t = t0; best.any = true; }
+        if (hit) { bestT = t0; any = true; }
       }
-      return best.any ? best.t : null;
+      return any ? bestT : null;
     },
     /** Whether a ball of radius r at p touches any block. */
     touches(p, r) {

@@ -1284,9 +1284,11 @@ export async function createWorld({ air, scene, say, turn }) {
     /** Says a tree has changed, so that its leaves and trunk show it. */
     treeChanged(t) { treeData.set([t.burnt * 255, t.frost * 255, t.burning * 255, (t.shake ?? 0) * 255], t.id * 4); treeTex.needsUpdate = true; },
     /** What a line from o along d first meets within `max`: the ground (or the water), or a tree's crown. */
-    aim(o, d, max = 70) {
+    aim(o, d, max = 70, out = null) {
       let hit = max, tree = null;
-      for (let i = 1; i < trees.length; i++) for (const [x, y, z, r] of trees[i].clumps) {
+      // (MAGICIAN: asked every frame: an `out` given is filled in, nothing made)
+      for (let i = 1; i < trees.length; i++) for (let c = 0, cl = trees[i].clumps; c < cl.length; c++) {
+        const x = cl[c][0], y = cl[c][1], z = cl[c][2], r = cl[c][3];
         if (trees[i].burnt > 0.9) break;
         const lx = x - o.x, ly = y - o.y, lz = z - o.z, s = lx * d.x + ly * d.y + lz * d.z;
         if (s < 0 || s - r > hit) continue;
@@ -1296,7 +1298,8 @@ export async function createWorld({ air, scene, say, turn }) {
       const over = (t) => o.y + d.y * t - Math.max(ground(o.x + d.x * t, o.z + d.z * t), WATER);
       let a = 0, found = false;
       for (let t = 0.6; t < hit; t += 0.6 + t * 0.02) { if (over(t) < 0) { let b = t; for (let k = 0; k < 6; k++) { const m = (a + b) / 2; if (over(m) < 0) b = m; else a = m; } hit = b; tree = null; found = true; break; } a = t; }
-      const point = V(o.x + d.x * hit, o.y + d.y * hit, o.z + d.z * hit);
+      const point = out ? out.point.set(o.x + d.x * hit, o.y + d.y * hit, o.z + d.z * hit) : V(o.x + d.x * hit, o.y + d.y * hit, o.z + d.z * hit);
+      if (out) { out.dist = hit; out.tree = tree; out.ground = found; out.water = found && ground(point.x, point.z) < WATER; out.none = !found && !tree; return out; }
       return { point, dist: hit, tree, ground: found, water: found && ground(point.x, point.z) < WATER, none: !found && !tree };
     },
     start: { x: sx, z: sz, yaw: Math.atan2(WAY[1][0] - sx, WAY[1][1] - sz) },

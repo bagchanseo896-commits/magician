@@ -115,9 +115,23 @@ export function createBook3D(scene, { renderer } = {}) {
   };
 
   const U = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), want = new THREE.Vector3(), hand = new THREE.Vector3();
-  let t = 0, shown = null, turn = null, inkKey = null, inkT = 1, rest = 0, nOf = { n: 0, of: 5 };
+  let t = 0, shown = null, turn = null, inkKey = null, inkT = 1, rest = 0, nOf = { n: 0, of: 5 }, warming = false;
   return {
     get visible() { return root.visible; },
+    /** MAGICIAN: made ready while the world loads: the pages' pictures on every side (the turning page's two, mirrored
+     *  too) built and sent to the card, so the first page turned does not stop the picture (it did, for 80-100 ms) */
+    warm(renderer, camera, lights, spells = []) {
+      const p = pageOf({ n: 0, of: 5 });
+      // (and every spell's page drawn, ready, both ways round)
+      for (const sp of spells) { const q = pageOf({ spell: sp }); mir(q); try { renderer.initTexture?.(q.t); renderer.initTexture?.(q.tm); } catch { /* */ } }
+      for (const m of [left, right, front]) setMap(m, p); setMap(back, mir(p));
+      try { renderer.initTexture?.(p.t); renderer.initTexture?.(p.tm); } catch { /* */ }
+      // (and drawn, open and turning, in the frames the world is warmed in: drawn as it really is, into the picture
+      //  the glow is made from, not straight to the screen; a book not yet found is drawn then too)
+      warming = true;
+    },
+    /** the warm frames are over */
+    cool() { warming = false; },
     /** a page found: it is drawn in ink as it is opened */
     learned(spell) { inkKey = spell.key; inkT = 0; },
     /** a page turned: dir 1 the next, -1 back; from: the spell turned from */
@@ -129,7 +143,7 @@ export function createBook3D(scene, { renderer } = {}) {
     update(o) {
       const { camera, dt } = o;
       t += dt;
-      root.visible = o.n > 0;
+      root.visible = o.n > 0 || warming;
       if (!root.visible) return;
       // ---- where it is: low on the left of the eye, swaying with the walk and the breath; by the left hand at rest ----
       const s = Math.min(1, (o.walker?.speed ?? 0) / 4.2), st = o.walker?.stride ?? 0;
@@ -165,6 +179,7 @@ export function createBook3D(scene, { renderer } = {}) {
         else { turner.scale.x = -1; setMap(front, mir(tally)); setMap(back, o.prev ? pageOf({ spell: o.prev }) : cur); setMap(right, cur); }
         shape(a, 1);
       } else { turner.visible = false; setMap(right, cur); }
+      if (warming) { turner.visible = true; shape(0.5, 0.5); }
       shown = o.spell?.key ?? null;
     },
   };

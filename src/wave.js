@@ -115,6 +115,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
   const tmp = new THREE.Vector3();
 
   const api = {
+    /** MAGICIAN: one step of still water while the world loads: its program built then, not when a hand first meets the pond */
+    warm() { const was = renderer.getRenderTarget(); sim.uniforms.tPrev.value = a.texture; renderer.setRenderTarget(b); renderer.render(simScene, simCam); renderer.setRenderTarget(was); },
     /** the last thing each hand did to the water (for checks) */
     did: ['', ''],
     /** (MAGICIAN) whether each hand is on the water now (levitation does not take then) */

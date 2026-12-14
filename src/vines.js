@@ -20,12 +20,15 @@ export function createVines({ scene, world, fx, sound, T = VINES }) {
   }
   let k = 0, want = 0;
   const at = new THREE.Vector3();
-  const show = (v) => { for (const t of tubes) t.m.geometry.setDrawRange(0, Math.max(0, Math.floor((t.total / per) * v)) * per); group.visible = v > 0.001; };
+  // (MAGICIAN: drawn whole in the frames the world is warmed in, so they are on the card before the first bind)
+  let warmOn = false;
+  const show = (v) => { if (warmOn) v = 1; for (const t of tubes) t.m.geometry.setDrawRange(0, Math.max(0, Math.floor((t.total / per) * v)) * per); group.visible = v > 0.001; };
   const leaves = (n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = T.wide * Math.random(); fx.spawn({ kind: 4, x: at.x + Math.cos(a) * r, y: at.y + Math.random() * T.high * k, z: at.z + Math.sin(a) * r, vx: Math.cos(a) * 0.8, vy: 0.3 + Math.random(), vz: Math.sin(a) * 0.8, life: 1.2 + Math.random(), size: [0.06, 0.09], colour: Math.random() < 0.7 ? [0.35, 0.7, 0.2] : [0.6, 0.85, 0.3], rot: Math.random() * 6.283, spin: (Math.random() - 0.5) * 8, grav: -3 }); } };
   show(0);
   return {
     /** how far grown, 0 to 1 */
     get grown() { return k; },
+    warm(on) { warmOn = on; show(k); },
     get holding() { return want > 0; },
     get at() { return at; },
     /** vines burst up at p, round whatever is there */

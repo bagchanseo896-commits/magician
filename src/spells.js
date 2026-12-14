@@ -35,6 +35,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom, onSelect, onSplash, blocked }) {
   const U = air.uniforms, rnd = fx.rnd, cols = SPELLS.map((s) => new THREE.Color(s.colour));
   const dir = V(0, 0, -1), tip = V(0, 0, 0), tmp = V(0, 0, 0), flat = V(0, 0, 0);
+  const aimed = { point: V(0, 0, 0), dist: 0, tree: null, ground: false, water: false, none: true };   // (where the view points, each frame: one, filled in)
+  // (MAGICIAN: and looked for again only when the view has moved, or every quarter second for what changed in the world:
+  //  the line is walked over the ground some fifty times, each the whole ground's sum)
+  const aimedAt = V(0, -1e9, 0), aimedDir = V(0, 0, 0); let aimedAge = 0;
   const bolts = [], gusts = [], flash = { x: 0, y: -999, z: 0, power: 0, r: 1, c: [1, 1, 1] }, shock = { x: 0, z: 0, r: 1, power: 0 };
   // (web-magic: spells are found in the world, discover.js; only those found can be taken in hand. None at the start.)
   const PALE = new THREE.Color('#d9d4c4');
@@ -124,10 +128,15 @@ export function createSpells({ world, air, fx, fire, staff, beam, ruin, blast, h
       const spell = SPELLS[selected], col = cols[selected];
       camera.getWorldDirection(dir);
       staff.tip(camera, tip);
-      const hit = world.aim(camera.position, dir, 70), reach = spell.key === 'frost' ? 17 : 34;
-      // (a block of the ruin may stand nearer than the ground or a tree)
-      const block = ruin ? ruin.ray(camera.position, dir, hit.dist) : null;
-      if (block !== null) { hit.point.copy(camera.position).addScaledVector(dir, block); hit.dist = block; hit.ground = hit.water = hit.none = false; hit.tree = null; }
+      const reach = spell.key === 'frost' ? 17 : 34, hit = aimed;
+      aimedAge += dt;
+      if (aimedAge > 0.25 || aimedAt.distanceToSquared(camera.position) > 1e-4 || aimedDir.dot(dir) < 0.99999) {
+        aimedAge = 0; aimedAt.copy(camera.position); aimedDir.copy(dir);
+        world.aim(camera.position, dir, 70, aimed);
+        // (a block of the ruin may stand nearer than the ground or a tree)
+        const block = ruin ? ruin.ray(camera.position, dir, hit.dist) : null;
+        if (block !== null) { hit.point.copy(camera.position).addScaledVector(dir, block); hit.dist = block; hit.ground = hit.water = hit.none = false; hit.tree = null; }
+      }
       cooldown = Math.max(0, cooldown - dt);
       let power = 1, circle = 0, seal = 0, target = null;
       if (down && cooldown <= 0) hold += dt;

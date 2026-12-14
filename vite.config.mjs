@@ -6,6 +6,8 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 export default {
   root: here,
   base: './',
+  // (MAGICIAN: the build's name, set by build.mjs)
+  define: { __BUILD__: JSON.stringify(process.env.MAGICIAN_BUILD ?? 'dev') },
   publicDir: 'public',
   // three-avbd (the destruction block's physics, MIT) is vendored and imported from its source; only its world is
   // used, on a device of its own, so three's WebGPU build is stood in for (src/physics/three-webgpu-shim.js)

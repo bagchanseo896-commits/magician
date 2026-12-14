@@ -7,7 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dist = path.join(here, 'dist');
-execSync(`node "${path.join(here, 'node_modules/vite/bin/vite.js')}" build --config vite.config.mjs`, { cwd: here, stdio: 'inherit' });
+// (MAGICIAN: each build has its name, in the page and in version.json beside it: a page loaded from an old copy kept by
+//  the browser or the host finds the newer name and loads itself again, once)
+const build = process.env.GITHUB_SHA?.slice(0, 7) ?? `local-${Date.now().toString(36)}`;
+execSync(`node "${path.join(here, 'node_modules/vite/bin/vite.js')}" build --config vite.config.mjs`, { cwd: here, stdio: 'inherit', env: { ...process.env, MAGICIAN_BUILD: build } });
+fs.writeFileSync(path.join(dist, 'version.json'), `${JSON.stringify({ build })}\n`);
 
 const put = (from, to) => fs.cpSync(path.join(here, from), path.join(dist, to), { recursive: true });
 put('LICENSE', 'LICENSE.txt');

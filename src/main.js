@@ -66,6 +66,11 @@ import { createPlay } from './play.js';
 import { createNature } from './nature.js';
 
 const q = new URLSearchParams(location.search);
+// (MAGICIAN: an old copy of the page (kept by the browser or the host) loads itself again, once, when a newer build is up)
+const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+if (BUILD !== 'dev' && !BUILD.startsWith('local')) fetch('./version.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((v) => {
+  if (v?.build && v.build !== BUILD && sessionStorage.getItem('magician.reloaded') !== v.build) { sessionStorage.setItem('magician.reloaded', v.build); location.reload(); }
+}).catch(() => {});
 const capture = q.has('capture'), testing = q.has('patch-test');
 // ?dev: what is there for making the game, kept from players: the rule sets (a Rules page, the keys 5 to 0 and their name
 // under the round), the rival calmed or stilled with T, and Settings' menu sounds and looking about.
@@ -156,6 +161,7 @@ battery?.addEventListener?.('chargingchange', () => {
   window.__lowPower = to === QUALITY.battery; badge.style.display = window.__lowPower ? '' : 'none';
 });
 window.__governor = governor;
+if (q.has('probe')) window.__renderer = renderer;   // (?probe: the renderer, for the checks in tools/)
 function govern(dt) {
   if (capture || dt <= 0 || dt > 0.5) return;
   governor.age = (governor.age ?? 0) + dt; if (governor.age < 3) return;
@@ -172,9 +178,11 @@ function govern(dt) {
   governor.ceilT = Math.max(0, (governor.ceilT ?? 0) - dt);
   let r = governor.ratio;
   if (governor.low > 0.75 && r <= governor.min && governor.grass > quality.floor) { governor.grass = Math.max(quality.floor, governor.grass - 0.1); governor.thin?.(); governor.low = 0; governor.miss = 0.02; }
-  if (governor.low > 0.75 && r > governor.min) { governor.ceil = r; governor.ceilT = 30; r = Math.max(governor.min, r - 0.1); governor.low = 0; governor.miss = 0.02; }
+  // (MAGICIAN: frames missed again where it missed before (the webcam's tracking takes its share in turns): kept down
+  //  twice as long each time, up to five minutes, not tried every half minute, a jump in the picture each time)
+  if (governor.low > 0.75 && r > governor.min) { governor.ceilN = Math.abs((governor.ceil ?? 0) - r) < 1e-6 ? (governor.ceilN ?? 0) + 1 : 0; governor.ceil = r; governor.ceilT = Math.min(300, 30 * 2 ** governor.ceilN); r = Math.max(governor.min, r - 0.1); governor.low = 0; governor.miss = 0.02; }
   else if (governor.high > 8 && r < governor.max && !(governor.ceilT > 0 && r + 0.1 >= governor.ceil - 1e-6)) { r = Math.min(governor.max, r + 0.1); governor.high = 0; }
-  if (r !== governor.ratio) { governor.ratio = r; renderer.setPixelRatio(r); for (const fit of fitting) fit(); }
+  if (r !== governor.ratio) { governor.ratio = r; governor.changes = (governor.changes ?? 0) + 1; renderer.setPixelRatio(r); for (const fit of fitting) fit(); }
 }
 function fitView() {
   fitW = innerWidth; fitH = innerHeight;
@@ -216,7 +224,7 @@ let fpsShown = q.has('fps');
   window.__playLog = {
     get rows() { return log; },
     save() {
-      const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), quality: qualityName, screen: [innerWidth, innerHeight, devicePixelRatio], camera: window.__camVideo ? [window.__camVideo.videoWidth, window.__camVideo.videoHeight] : null, cores: navigator.hardwareConcurrency, rows: log }, null, 1)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), build: BUILD, quality: qualityName, screen: [innerWidth, innerHeight, devicePixelRatio], camera: window.__camVideo ? [window.__camVideo.videoWidth, window.__camVideo.videoHeight] : null, cores: navigator.hardwareConcurrency, rows: log }, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'magician-play-log.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       el.style.display = ''; el.textContent = 'saved: magician-play-log.json (Downloads)'; setTimeout(() => { if (!fpsShown) el.style.display = 'none'; }, 2500);
     },
@@ -918,6 +926,7 @@ function warmMagic() {
   world.warm?.(true);
 }
 timings.warm = [];
+book3d?.warm?.(renderer, camera, scene, SPELLS); wave?.warm?.(); tkw?.warm?.(true); grow?.vines.warm(true);
 for (let i = 0; i < (capture ? 3 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
@@ -926,6 +935,7 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
   timings.warm.push(Math.round(performance.now() - t));
 }
 world.warm?.(false);
+book3d?.cool?.(); tkw?.warm?.(false); grow?.vines.warm(false);
 lap('first frames');
 
 let last = performance.now();
