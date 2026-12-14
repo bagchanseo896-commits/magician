@@ -19,7 +19,9 @@ try {
   if (await p.evaluate(() => /PAUSED/.test(document.body.innerText))) { await p.keyboard.press('Enter'); await p.waitForTimeout(500); }
   await p.evaluate(() => {
     let t = 0;
-    const H = (shape, x, y, tx = x, ty = y - 0.08) => ({ shape, palm: { x, y }, tip: { x: tx, y: ty } });
+    // (a hand with all 21 points, as the camera gives them, so the hands in the world are drawn and touch: reach.js)
+    const ptsAt = (x, y, s = 0.15) => { const p = [{ x, y: y + s * 0.5, z: 0 }]; const bx = [-0.25, -0.12, 0, 0.12, 0.24]; for (let f = 0; f < 5; f++) for (let j = 1; j <= 4; j++) p.push({ x: x + bx[f] * s + (f === 0 ? -0.08 * j * s : 0), y: y + s * 0.5 - (f === 0 ? 0.25 + 0.12 * j : 0.9 + 0.22 * (j - 1)) * s, z: -0.01 * j }); return p; };
+    const H = (shape, x, y, tx = x, ty = y - 0.08) => ({ shape, palm: { x, y }, tip: { x: tx, y: ty }, pts: ptsAt(x, y) });
     const palmHand = (side, face, y) => {
       const x = side === 'right' ? 0.7 : 0.3, s = side === 'right' ? 1 : -1, w = { x, y, z: 0 };
       const off = face === 'up' ? [[0.05 * s, 0, -0.08], [-0.05 * s, 0, -0.08]] : [[-0.03 * s, -0.08, 0], [0.03 * s, -0.08, 0]];

@@ -170,10 +170,13 @@ export async function webcamSource() {
       if (toPose) poseAt = t;
       if (toHand) handBusy = true; if (toPose) poseBusy = true;
       try {
-        if (toHand) { const bmp = HSIZE ? await createImageBitmap(video, { resizeWidth: HSIZE, resizeHeight: Math.round(HSIZE * 0.75), resizeQuality: 'medium' }) : await createImageBitmap(video); handW.postMessage({ bmp, t }, [bmp]); }
+        // (MAGICIAN: a camera that gives more than asked (1280 x 720) is sent at 640 wide: the models look at less than that,
+        //  and the copy of a big picture costs the page's own time)
+        const big = video.videoWidth > 660, hw = HSIZE || (big ? 640 : 0);
+        if (toHand) { const bmp = hw ? await createImageBitmap(video, { resizeWidth: hw, resizeHeight: Math.round(hw * video.videoHeight / Math.max(1, video.videoWidth)), resizeQuality: 'low' }) : await createImageBitmap(video); handW.postMessage({ bmp, t }, [bmp]); }
       } catch { handBusy = false; }
       try {
-        if (toPose) { const bmp = POSE_SMALL ? await createImageBitmap(video, { resizeWidth: 320, resizeHeight: 240, resizeQuality: 'medium' }) : await createImageBitmap(video); poseW.postMessage({ bmp, t }, [bmp]); }
+        if (toPose) { const pw = POSE_SMALL ? 320 : video.videoWidth > 660 ? 640 : 0; const bmp = pw ? await createImageBitmap(video, { resizeWidth: pw, resizeHeight: Math.round(pw * video.videoHeight / Math.max(1, video.videoWidth)), resizeQuality: 'low' }) : await createImageBitmap(video); poseW.postMessage({ bmp, t }, [bmp]); }
       } catch { poseBusy = false; }
     }
     if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(send); else setTimeout(send, 16);

@@ -200,14 +200,38 @@ if (!capture) scene.traverse((o) => { if (o.isLight && o.castShadow && o.shadow.
 addEventListener('keydown', (e) => {
   if (!camPlay) return;   // (with keys, Q and F are the duel's and the strafe's)
   if (e.code === 'KeyQ' && !e.repeat) { const ks = Object.keys(QUALITY), next = ks[(ks.indexOf(qualityName) + 1) % ks.length]; try { localStorage.setItem('magician.quality', next); } catch { /* private */ } const u = new URL(location.href); u.searchParams.delete('quality'); location.href = u.href; }
-  if (e.code === 'KeyF' && !e.repeat) fpsShown = !fpsShown;
+  if (e.code === 'KeyF' && !e.repeat) { if (e.shiftKey) window.__playLog?.save(); else fpsShown = !fpsShown; }
 });
 let fpsShown = q.has('fps');
 {
   const el = document.createElement('div'); el.style.cssText = 'position:fixed;right:2vh;top:6.5vh;z-index:9;padding:0.4vh 1vh;border-radius:0.6vh;background:rgba(8,10,20,0.7);color:#f3e4c0;font:1.4vh monospace;pointer-events:none;display:none';
   document.body.appendChild(el);
-  let n = 0, t0 = performance.now(), worst = 0, last = t0;
-  const f = (t) => { n++; worst = Math.max(worst, t - last); last = t; if (t - t0 > 500) { el.textContent = `${Math.round((n * 1000) / (t - t0))} fps · worst ${Math.round(worst)} ms · ${qualityName.toUpperCase()} (Q) · hands ${window.__track ? Math.round(window.__track.late ?? 0) + ' ms late' : '-'} · ${governor.ratio.toFixed(2)}x · grass ${Math.round(governor.grass * 100)}%`; n = 0; t0 = t; worst = 0; } el.style.display = fpsShown ? '' : 'none'; requestAnimationFrame(f); };
+  // (MAGICIAN: the numbers of how it runs, every half second: shown with F, and the last 30 s kept, saved by Shift+F as a
+  //  file of numbers only (no pictures), for the owner to send)
+  let n = 0, t0 = performance.now(), worst = 0, last = t0, over = 0, work = 0, r0 = 0, p0 = 0, bat = null;
+  navigator.getBattery?.().then((b) => { bat = b; }).catch(() => {});
+  const log = [];
+  window.__playLog = {
+    get rows() { return log; },
+    save() {
+      const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), quality: qualityName, screen: [innerWidth, innerHeight, devicePixelRatio], camera: window.__camVideo ? [window.__camVideo.videoWidth, window.__camVideo.videoHeight] : null, cores: navigator.hardwareConcurrency, rows: log }, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'magician-play-log.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      el.style.display = ''; el.textContent = 'saved: magician-play-log.json (Downloads)'; setTimeout(() => { if (!fpsShown) el.style.display = 'none'; }, 2500);
+    },
+  };
+  const f = (t) => {
+    n++; const d = t - last; worst = Math.max(worst, d); if (d > 33.5) over++; last = t; work += window.__workMs ?? 0;
+    if (t - t0 > 500) {
+      const span = t - t0, tr = window.__track ?? {};
+      const row = { t: +(t / 1000).toFixed(1), fps: Math.round((n * 1000) / span), worst: Math.round(worst), over33: over, busy: Math.round((work / span) * 100), handHz: +((((tr.results ?? 0) - r0) * 1000) / span).toFixed(1), poseHz: +((((tr.poses ?? 0) - p0) * 1000) / span).toFixed(1), handMs: Math.round(tr.handMs ?? 0), poseMs: Math.round(tr.poseMs ?? 0), late: Math.round(tr.late ?? 0), ratio: +governor.ratio.toFixed(2), battery: bat ? (bat.charging ? 'charging' : 'battery') + ' ' + Math.round(bat.level * 100) + '%' : '?', hands: [Boolean(window.__hands?.frame?.left), Boolean(window.__hands?.frame?.right)], kept: [window.__hands?.frame?.left?.kept ?? '', window.__hands?.frame?.right?.kept ?? ''] };
+      r0 = tr.results ?? 0; p0 = tr.poses ?? 0;
+      log.push(row); if (log.length > 60) log.shift();
+      if (fpsShown) el.textContent = `${row.fps} fps · worst ${row.worst} ms · ${row.over33} slow · main ${row.busy}% · hands ${row.handHz}/s ${row.handMs} ms · body ${row.poseHz}/s · ${row.ratio}x · ${row.battery} · ${qualityName.toUpperCase()} (Q) · Shift+F saves`;
+      n = 0; t0 = t; worst = 0; over = 0; work = 0;
+    }
+    el.style.display = fpsShown ? '' : el.textContent.startsWith('saved') ? '' : 'none';
+    requestAnimationFrame(f);
+  };
   requestAnimationFrame(f);
 }
 const camera = new THREE.PerspectiveCamera(world.fov, innerWidth / innerHeight, 0.12, world.far);
@@ -244,6 +268,10 @@ if (staff) {
   // (seen from behind, a spell leaves the staff he holds, not the one before the eye)
   staff.tip = (eye, out) => (third && me ? me.held.heart(out) : tip0(eye, out));
 }
+// (MAGICIAN: the owner: with the webcam there is no staff, only the hands; a spell comes from the right index's tip
+//  (reach.js), or, with the hand not seen, from where the hand would be, low on the right. Keys and a mouse keep it)
+const handStaff = Boolean(staff) && q.has('cam') && !capture && !q.has('nohands3d');
+if (handStaff) staff.tip = (eye, out) => { const r = window.__reach; return r?.on?.[1] ? out.copy(r.pts[1][8]) : out.set(0.22, -0.2, -0.6).applyQuaternion(eye.quaternion).add(eye.position); };
 const input = new Input(renderer.domElement, { pads: !capture && !testing && !q.has('nopad') });
 const post = createPage(renderer);
 // magic: what is seen of it in the air, the fire that spreads by itself, and the spells
@@ -335,6 +363,9 @@ const lev = window.__lev = createLevitate();
 const hands3d = hands && q.has('cam') && !capture && !q.has('nohands3d');
 const hand3d = hands3d ? createHand3D(scene) : null;
 const handPts = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3()));
+// (MAGICIAN: the hands as drawn: eased toward where they are read, quickly (a thirtieth of a second), so the depth read
+//  from the palm's size, which jumps a little with each picture, does not shake them; touching uses where they are read)
+const handShown = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3())), shownOn = [false, false];
 const handOn = [false, false], handBase = [0, 0], bookHand = new THREE.Vector3();
 let leanWant = 0;
 const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
@@ -686,12 +717,19 @@ function tick(dt) {
     [f.left, f.right].forEach((h, k) => {
       handOn[k] = Boolean(h?.pts && h.pts.length >= 21);
       if (!handOn[k]) return;
-      const sz = Math.hypot((h.pts[9].x - h.pts[0].x) * 4 / 3, h.pts[9].y - h.pts[0].y);
+      const cv = window.__camVideo, ix = cv?.videoWidth && cv.videoHeight ? cv.videoWidth / cv.videoHeight : 4 / 3;
+      const sz = Math.hypot((h.pts[9].x - h.pts[0].x) * ix, h.pts[9].y - h.pts[0].y);
       // (its usual size: learnt slowly, so a hand reached out reads as reached out)
       handBase[k] = handBase[k] ? handBase[k] + (sz - handBase[k]) * Math.min(1, dt * 0.15) : sz;
-      handInWorld(h, camera, handBase[k], handPts[k], walker.lean ?? 0);
+      handInWorld(h, camera, handBase[k], handPts[k], walker.lean ?? 0, REACH, ix);
     });
-    hand3d.update([handOn[0] ? handPts[0] : null, handOn[1] ? handPts[1] : null]);
+    for (let k = 0; k < 2; k++) {
+      if (!handOn[k]) { shownOn[k] = false; continue; }
+      const a = shownOn[k] ? 1 - Math.exp(-dt * 30) : 1;
+      for (let i = 0; i < 21; i++) handShown[k][i].lerp(handPts[k][i], a);
+      shownOn[k] = true;
+    }
+    hand3d.update([handOn[0] ? handShown[0] : null, handOn[1] ? handShown[1] : null]);
   }
   if (book3d && spells) {
     const ks = spells.known.filter((i) => !SPELLS[i].sandbox), at = ks.indexOf(spells.selected), f = hands?.frame ?? {};
@@ -701,7 +739,7 @@ function tick(dt) {
     book3d.update({ dt, camera, walker, spell: spells.key ? SPELLS[spells.selected] : null, next: peek(1), prev: peek(-1), n: ks.length, of: play ? 5 : (found?.total ?? 5), curl: hands?.curl ?? 0, leftHand: rests ? bookHand.copy(handPts[0][0]).add(handPts[0][9]).multiplyScalar(0.5) : null });
   }
   world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
-  staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
+  if (!handStaff) staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
   if (me && !duel) {
     me.body.visible = third || wide > 0.03;
     if (me.body.visible) {
@@ -741,7 +779,7 @@ function tick(dt) {
   if (cleave) post.cleave(cleave.post);
   // (in stopped time the eye has all the time it wants to get used to a glare: the blaze over the whole view and the closing of the eye for fire ease off)
   post.heat = Math.min(1, fire.glare * 0.85 + (spells?.glare ?? 0) * 0.6) * (1 - 0.6 * time.on);
-  post.render(scene, camera, free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
+  post.render(scene, camera, handStaff || free || (third && me) || (giant?.view.k ?? 0) > 0.03 ? null : staff, SUN);
   // (MAGICIAN: the pieces' physics, on the GPU, sent after the picture: see ruin.step)
   ruin?.step?.();
 }
@@ -816,7 +854,7 @@ function run() {
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
   // (with a frame cap, every other frame is passed over, so each is drawn an even 33 ms after the last)
-  renderer.setAnimationLoop(going ? () => { const now = performance.now(); if (governor.cap && now - last < 1000 / governor.cap - 4) return; if (innerWidth !== fitW || innerHeight !== fitH) fitView(); tick((now - last) / 1000); last = now; } : null);
+  renderer.setAnimationLoop(going ? () => { const now = performance.now(); if (governor.cap && now - last < 1000 / governor.cap - 4) return; if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const w0 = performance.now(); tick((now - last) / 1000); window.__workMs = performance.now() - w0; last = now; } : null);
 }
 fitView();
 loaded = true;

@@ -27,9 +27,9 @@ export const REACH = {
 const TIPS = [4, 8, 12, 16, 20];
 /** Where a hand's 21 points are in the world. h: the hand ({ pts (x, y, z as the picture), palm }); base: its usual
  *  size (the picture's palm length), kept by the caller; out: 21 Vector3s. Gives how far in front of the eye it is. */
-export function handInWorld(h, camera, base, out, lean = 0, T = REACH) {
+export function handInWorld(h, camera, base, out, lean = 0, T = REACH, ix = 4 / 3) {
   const p = h.pts, w = p[0], m = p[9];
-  const ix = 4 / 3;   // (the picture is 4:3: its x as long as its y)
+  // (ix: the picture's width over its height, so its x is as long as its y: 4:3, or 16:9 for a wide camera)
   const size = Math.max(1e-3, Math.hypot((m.x - w.x) * ix, m.y - w.y));
   const d = Math.max(T.near, Math.min(T.far, T.arm * (base || size) / size)) * (1 + T.stretch * lean);
   const k = T.palm / size;

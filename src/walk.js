@@ -141,8 +141,12 @@ export function createShoulderWalk(T = WALK) {
       if (t - lastStep > T.within && !walking) streak = 0;
       // (the ground owed is walked at the rhythm's pace, and when it is walked they stand: no coasting on)
       if (!walking) owed = Math.min(owed, 0);
-      const mps = owed > 0 ? Math.max(T.slowest, Math.min(rate > T.runAt ? T.run : T.walk * 1.15, T.stride * rate)) : 0;
-      owed = Math.max(0, owed - mps * dt);
+      // (MAGICIAN: smoothly: while walking, the pace eases down as the ground owed runs out and goes on a little on what
+      //  the next step will owe (up to 0.3 of a stride, paid back by it), so a step a little late is not a stop and a
+      //  start (it looked like stutter: the body is seen only 10 times a second here))
+      const pace = Math.max(T.slowest, Math.min(rate > T.runAt ? T.run : T.walk * 1.15, T.stride * rate)), lend = 0.3 * T.stride;
+      const mps = walking ? (owed > -lend ? pace * Math.max(0.3, Math.min(1, (owed + lend) / (0.6 * T.stride))) : 0) : owed > 0 ? pace : 0;
+      owed = Math.max(walking ? -lend : 0, owed - mps * dt);
       speed = mps / T.body;
       return { forward: speed, stepped };
     },

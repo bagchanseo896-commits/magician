@@ -78,3 +78,9 @@ the console (F12) logs how often your hands and body were seen, steps and pinche
 
 The first time calibration ends, four wordless cards show the controls with drawn hands (palm turn, arm and
 shoulder walking, the pinch Cleave, the pinch-flick page). A click or key skips them; I shows them again.
+
+### How it runs (webcam)
+
+- **F** shows the numbers: frames a second, the slowest frame, how busy the page is, how often the hands and the body are read, the battery.
+- **Shift+F** saves the last 30 seconds of those numbers (no pictures) as `magician-play-log.json` in Downloads.
+- With the webcam there is no staff: only the hands are seen, and spells leave the right index.
