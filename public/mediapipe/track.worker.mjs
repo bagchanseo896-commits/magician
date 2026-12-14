@@ -18,7 +18,7 @@ async function init() {
   task = ROLE === 'hand'
     ? await vision.HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: DELEGATE },
-      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.4,
     })
     : await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: DELEGATE }, runningMode: 'VIDEO', numPoses: 1 });
   // (run twice on blank pictures, so its first real run, which is slow while it makes what it needs, happens while the

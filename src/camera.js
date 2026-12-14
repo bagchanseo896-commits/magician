@@ -41,7 +41,7 @@ async function openCamera() {
   let note = null;
   for (let i = 0; ; i++) {
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false });
+      const s = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: { ideal: 60, min: 24 } }, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, frameRate: 30 }, audio: false }));
       note?.remove(); return s;
     } catch (e) {
       if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') { note?.remove(); throw e; }
@@ -96,13 +96,18 @@ export function handsOf(list, sides = []) {
 /** MAGICIAN: the hands as the game reads them each frame, smoothed and carried on between pictures (filter.js): the
  *  points from the picture taken at `stamp` (ms), read at `now` (ms). Each side keeps its own filter, started afresh
  *  when that hand comes back. The shape is the picture's own. */
+const GAP = 150;
 function smoothed() {
-  const sm = { left: handSmoother(), right: handSmoother() }, had = { left: false, right: false };
+  const sm = { left: handSmoother(), right: handSmoother() }, had = { left: false, right: false }, kept = { left: null, right: null }, seenAt = { left: 0, right: 0 };
   return (raw, stamp, now) => {
     const out = { left: null, right: null };
     for (const k of ['left', 'right']) {
       const h = raw[k];
-      if (!h?.pts) { if (had[k]) sm[k].reset(); had[k] = false; out[k] = h ?? null; continue; }
+      // (a hand lost for a moment, as a quick hand blurred in the picture is: held where it was going, its shape
+      //  kept, for up to GAP ms, so a fist, a pinch or a stroke is not dropped half way)
+      if (!h?.pts && had[k] && kept[k] && now - seenAt[k] < GAP) { const m = sm[k].read(now / 1000); out[k] = { ...kept[k], palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, pts: m, held: true }; continue; }
+      if (!h?.pts) { if (had[k]) sm[k].reset(); had[k] = false; kept[k] = null; out[k] = h ?? null; continue; }
+      kept[k] = h; seenAt[k] = now;
       if (!had[k]) sm[k].reset();
       had[k] = true; sm[k].feed(h.pts, stamp / 1000);
       const m = sm[k].read(now / 1000);
@@ -134,7 +139,7 @@ export async function webcamSource() {
   await video.play();
   window.__book?.showCamera(video); window.__camVideo = video;
   const track = window.__track = { mode: 'worker', results: 0, ms: 0, poses: 0, pose: pOk };
-  let hands = { left: null, right: null }, pose = null, head = null, handBusy = false, poseBusy = !pOk, last = -1, stamp = 0;
+  let hands = { left: null, right: null }, pose = null, head = null, handBusy = false, poseBusy = !pOk, last = -1, stamp = 0, poseAt = -1e9;
   const smooth = smoothed(), raw = new URLSearchParams(location.search).has('rawhands');
   const ease = (k, v, a = 0.1) => { track[k] = (track[k] ?? v) + (v - (track[k] ?? v)) * a; };
   handW.onmessage = (e) => {
@@ -152,9 +157,11 @@ export async function webcamSource() {
   };
   // each new picture to whichever worker is free (a busy one skips it: nothing waits in a queue)
   const send = async () => {
-    if ((!handBusy || !poseBusy) && video.readyState >= 2 && video.currentTime !== last) {
+    if ((!handBusy || (!poseBusy && !(window.__lowPower && performance.now() - poseAt < 80))) && video.readyState >= 2 && video.currentTime !== last) {
       last = video.currentTime;
-      const t = performance.now(), toHand = !handBusy, toPose = !poseBusy;
+      // (on low power the body is looked for at most 12 times a second: the walking needs no more, and the hands get the rest)
+      const t = performance.now(), toHand = !handBusy, toPose = !poseBusy && !(window.__lowPower && t - poseAt < 80);
+      if (toPose) poseAt = t;
       if (toHand) handBusy = true; if (toPose) poseBusy = true;
       try {
         if (toHand) { const bmp = HSIZE ? await createImageBitmap(video, { resizeWidth: HSIZE, resizeHeight: Math.round(HSIZE * 0.75), resizeQuality: 'medium' }) : await createImageBitmap(video); handW.postMessage({ bmp, t }, [bmp]); }

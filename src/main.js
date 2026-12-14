@@ -99,8 +99,15 @@ const QUALITY = {
   low: { ratio: 0.75, min: 0.5, max: 0.9, grass: 0.3, floor: 0.2, shadow: 1024 },
   medium: { ratio: 1, min: 0.6, max: 1.1, grass: 0.55, floor: 0.3, shadow: 2048 },
   high: { ratio: Math.min(devicePixelRatio, 1.5), min: 0.8, max: Math.min(devicePixelRatio, 1.5), grass: 1, floor: 0.5, shadow: 4096 },
+  // (on the battery: measured on the owner's laptop, the frames came at 16 to 83 ms, the GPU and the tracking slowed
+  //  down together: still 60, with half the pixels, a tenth of the grass and no shadows)
+  battery: { ratio: 0.5, min: 0.4, max: 0.6, grass: 0.1, floor: 0.05, shadow: 512, noShadow: true },
 };
-const qualityName = (() => { const w = q.get('quality'); if (QUALITY[w]) return w; try { const s = localStorage.getItem('magician.quality'); if (QUALITY[s]) return s; } catch { /* private */ } return camPlay ? 'low' : 'high'; })();
+// (MAGICIAN: with the webcam, on the battery: the battery setting, whatever was chosen, unless ?quality says; and
+//  it follows the charger being put in or taken out while playing)
+const battery = camPlay && !q.has('quality') ? await Promise.race([navigator.getBattery?.().catch(() => null) ?? null, new Promise((ok) => setTimeout(() => ok(null), 400))]) : null;
+const onBattery = () => Boolean(battery && !battery.charging);
+const qualityName = onBattery() ? 'battery' : (() => { const w = q.get('quality'); if (QUALITY[w]) return w; try { const s = localStorage.getItem('magician.quality'); if (QUALITY[s]) return s; } catch { /* private */ } return camPlay ? 'low' : 'high'; })();
 const quality = QUALITY[qualityName];
 renderer.setPixelRatio(capture ? 1 : quality.ratio);
 renderer.setSize(innerWidth, innerHeight);
@@ -116,21 +123,35 @@ renderer.autoClear = false;
     await new Promise(() => {});
   }
 }
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !quality.noShadow;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.getElementById('view').appendChild(renderer.domElement);
 // Listened for from the start, not once loaded: the page may go fullscreen while the world is still being made.
 const fitting = [];
 let fitW = 0, fitH = 0;
 /** MAGICIAN: the frame-rate governor. Under 50 fps for 1.5 s, fewer pixels; over 58 for 4 s, more (up to the cap). */
-const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, min: quality.min, max: quality.max, quality: qualityName };
+const governor = { ratio: renderer.getPixelRatio(), fps: 60, low: 0, high: 0, min: quality.min, max: quality.max, quality: qualityName, cap: quality.cap ?? 0 };
+window.__lowPower = qualityName === 'battery';
+// (the charger put in or taken out: the frame cap, the pixels and the grass follow at once; the shadow stays as it began)
+const badge = document.createElement('div');
+badge.textContent = 'BATTERY MODE · PLUG IN FOR FULL DETAIL';
+badge.style.cssText = 'position:fixed;right:1.5vh;top:1.5vh;z-index:6;padding:0.4vh 1.1vh;border-radius:1.5vh;background:rgba(40,30,10,0.6);color:#ffd890;font:1.3vh Georgia,serif;letter-spacing:0.12em;pointer-events:none';
+badge.style.display = qualityName === 'battery' ? '' : 'none';
+document.body.appendChild(badge);
+battery?.addEventListener?.('chargingchange', () => {
+  const to = QUALITY[onBattery() ? 'battery' : (QUALITY[qualityName] && qualityName !== 'battery' ? qualityName : 'low')];
+  governor.cap = to.cap ?? 0; governor.min = to.min; governor.max = to.max; governor.ratio = to.ratio; renderer.setPixelRatio(to.ratio);
+  governor.grass = to.grass; governor.thin?.(); for (const fit of fitting) fit();
+  window.__lowPower = to === QUALITY.battery; badge.style.display = window.__lowPower ? '' : 'none';
+});
 window.__governor = governor;
 function govern(dt) {
   if (capture || dt <= 0 || dt > 0.5) return;
   governor.age = (governor.age ?? 0) + dt; if (governor.age < 3) return;
   governor.fps += (1 / dt - governor.fps) * Math.min(1, dt * 2);
-  governor.low = governor.fps < 50 ? governor.low + dt : 0;
-  governor.high = governor.fps > 58 ? governor.high + dt : 0;
+  const aim = governor.cap || 60;
+  governor.low = governor.fps < aim * 0.84 ? governor.low + dt : 0;
+  governor.high = governor.fps > aim * 0.97 ? governor.high + dt : 0;
   let r = governor.ratio;
   if (governor.low > 1.5 && r <= governor.min && governor.grass > quality.floor) { governor.grass = Math.max(quality.floor, governor.grass - 0.1); governor.thin?.(); governor.low = 0; }
   if (governor.low > 1.5 && r > governor.min) { r = Math.max(governor.min, r - 0.15); governor.low = 0; }
@@ -633,7 +654,8 @@ function run() {
   const going = shown && (begun || titled) && !paused && !capture;
   // (stopped with a menu over it, sound goes on: the menu has sounds of its own, and the world is turned down under it)
   if (sound && !capture) { if (going || (menuUp && shown)) sound.wake(); else sound.sleep(); }
-  renderer.setAnimationLoop(going ? () => { if (innerWidth !== fitW || innerHeight !== fitH) fitView(); const now = performance.now(); tick((now - last) / 1000); last = now; } : null);
+  // (with a frame cap, every other frame is passed over, so each is drawn an even 33 ms after the last)
+  renderer.setAnimationLoop(going ? () => { const now = performance.now(); if (governor.cap && now - last < 1000 / governor.cap - 4) return; if (innerWidth !== fitW || innerHeight !== fitH) fitView(); tick((now - last) / 1000); last = now; } : null);
 }
 fitView();
 loaded = true;
