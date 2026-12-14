@@ -6,12 +6,12 @@
 // Pure but for that memory: tested (tests/unit/evolve.test.mjs).
 
 /** What each tier is: reach (m), the wind's reach (m), how much of the leaves and dust it throws (1 the most), the
- *  furrow's sods (every so many samples), and how bright the stroke is. Tier 3 is the Cleave as it was. */
+ *  furrow's sods (every so many samples), and how bright the stroke is. Tier 3 is about half the Cleave as it first was. */
 export const TIERS = [
   null,
   { reach: 32, wind: 60, throw: 0.3, sods: 8, glow: 0.7 },
-  { reach: 58, wind: 115, throw: 0.6, sods: 6, glow: 0.85 },
-  { reach: 95, wind: 190, throw: 1, sods: 4, glow: 1 },
+  { reach: 42, wind: 80, throw: 0.4, sods: 7, glow: 0.85 },
+  { reach: 55, wind: 100, throw: 0.5, sods: 6, glow: 1 },   // (MAGICIAN: the owner: smaller, it cost frames: was 95 m, 190 m, all, every 4)
 ];
 /** How it is earned: cuts made, or spells found (one found counts as FOUND cuts). */
 export const GROW = { at: [0, 0, 12, 36], found: 10, force: 0, scale: 1 };

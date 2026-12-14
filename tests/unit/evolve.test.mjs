@@ -28,9 +28,9 @@ test('it grows once at each tier, with the moment told; kept between visits; nev
   assert.equal(again.tier, 3); assert.equal(again.cuts, 12);
 });
 
-test('its reach grows with the tier; tier 3 is the Cleave as it was; forced and scaled by the panel', () => {
+test('its reach grows with the tier; tier 3 is about half the first Cleave (it cost frames); forced and scaled by the panel', () => {
   assert.ok(measures(1).reach < measures(2).reach && measures(2).reach < measures(3).reach);
-  assert.equal(measures(3).reach, 95);
+  assert.equal(measures(3).reach, 55);
   assert.ok(measures(1).throw < 0.5);
   const e = createEvolve({ store: memory() });
   GROW.force = 3; assert.equal(e.tier, 3); GROW.force = 0; assert.equal(e.tier, 1);
