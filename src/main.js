@@ -324,6 +324,7 @@ growMark?.(evolve.tier);
 window.__grow = GROW;
 const cleave = staff && !duelling && SLASH ? createCleave({ air, world, ruin, fx, scene, camera, heard: (what, o) => sound?.cue(what, o), grow: () => evolve.m, onCut: () => evolve.cut() }) : null;
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), onSplash: (p, w, dt) => window.__play?.splash(p, w, dt), blocked: () => (window.__play?.phase === 'play' && window.__play.onWater?.()) || Boolean(window.__nature?.onPlace()) }) : null;
+if (spells) window.__spells = spells;
 spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
 const hands = spells ? createHands({ camera, spellKey: () => { const k = (window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key; return k === 'water' && window.__tk ? null : k; } }) : null;
@@ -342,7 +343,7 @@ const pagesWay = q.has('pages');
 const found = spells ? createDiscovery({ scene, world, camera, spells, walker, places: pagesWay ? undefined : [], onTeach: (spell) => book.teach(spell), onLeave: () => book.untaught(), onFound: (spell) => book.learned(spell) }) : null;
 const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__play = play;
-const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
+const nature = play ? createNature({ scene, world, camera, fx, spells, sound: { cue: (...a) => sound?.cue(...a) }, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__nature = nature;
 let touch = null, wave = null;   // (MAGICIAN: made once the sound is there, below)
 if (play && SLASH) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));

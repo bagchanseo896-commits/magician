@@ -1,7 +1,9 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // More of the world to play with until it answers (as play.js does with the pond's water), one place for each:
-//   Fire    a campfire burnt down to embers by the path. Fanned (a hand moved quickly over it) the embers wake:
-//           sparks, then small flames, then sparks that follow the hand. -> Fire is known.
+//   Fire    a cold campfire by the path, a flint stone beside it. Struck (a hand brought down onto the flint, again and
+//           again: MAGICIAN, from the owner) it sparks into the tinder, which catches on the third; then fanned (a hand
+//           moved quickly over it) the embers wake: sparks, then small flames, then sparks that follow the hand.
+//           -> Fire is known.
 //   Wind    a patch of dandelion clocks on the slope. Swept through (a hand drawn across them) the seeds blow off the
 //           way the hand went, and the clocks come back; later lines of wind show and the seeds wind round the hand.
 //           -> Wind is known.
@@ -21,6 +23,13 @@ export const SPOTS = [
   { key: 'growth', x: -7.5, z: 24, r: 1.4, way: 'still', colour: [0.55, 1, 0.35] },
 ];
 export const NATURE = { perMetre: 0.05, perStill: 0.11, fade: 0.02, reach: 18, stillBelow: 0.35, slack: 1.2 };
+/** MAGICIAN: the flint by the campfire: where it lies (from the fire's middle, m), how near a hand coming down counts as
+ *  on it (m), how much each strike lights the tinder (three catch it), the least time between strikes (s), and how fast
+ *  a part-lit tinder goes cold again (a second); off: how long no hand must be on it before the next (s), so a hand
+ *  resting on it, seen on and off at its edge, strikes once */
+export const FLINT = { at: [0.95, 0.35], near: 0.5, per: 0.4, every: 0.3, off: 0.18, cold: 0.03 };
+/** One frame of the flint: whether each hand is on it now; a strike is a hand coming onto it (not one resting on it). Pure. */
+export function strikesOf(on, was, cool, off = Infinity, T = FLINT) { let n = 0; for (let k = 0; k < on.length; k++) if (on[k] && !was[k] && cool <= 0 && off >= T.off && n === 0) n = 1; return n; }
 
 /** Play gained this frame at a place played with in the given way, from how far the touch moved (m) in dt (s). Pure. */
 export function gainOf(way, moved, dt, T = NATURE) {
@@ -28,7 +37,7 @@ export function gainOf(way, moved, dt, T = NATURE) {
   return moved / Math.max(dt, 1e-3) < T.stillBelow ? T.perStill * dt : 0;
 }
 
-export function createNature({ scene, world, camera, fx, spells, onRealize, spots = SPOTS }) {
+export function createNature({ scene, world, camera, fx, spells, onRealize, sound, spots = SPOTS }) {
   const rnd = (a) => (Math.random() - 0.5) * 2 * a;
   const y0 = (x, z) => world.ground(x, z);
   const lambert = (c, e = 0.45) => new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: e });   // (lit a little from within: unlit Lambert reads black in this light)
@@ -46,6 +55,10 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
       for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.9, 6), lambert('#3a2618', 0.3)); m.rotation.set(Math.PI / 2 - 0.25, (k / 4) * Math.PI, 0); m.position.y = 0.14; p.root.add(m); }
       p.embers = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.35, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false }));
       p.embers.position.y = 0.05; p.root.add(p.embers);
+      // (the flint: a dark stone, flat on the ground by the ring, a pale streak where it has been struck before)
+      p.flint = new THREE.Mesh(new THREE.DodecahedronGeometry(0.15, 0).scale(1.3, 0.55, 1), lambert('#3c3f48', 0.25)); p.flint.position.set(FLINT.at[0], 0.07, FLINT.at[1]); p.root.add(p.flint);
+      const streak = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.01, 0.025), lambert('#d8d2c2', 0.5)); streak.position.set(FLINT.at[0], 0.155, FLINT.at[1]); streak.rotation.y = 0.5; p.root.add(streak);
+      p.lit = 0; p.was = [false, false]; p.cool = 0; p.off = Infinity;
     } else if (p.key === 'wind') {
       // dandelion clocks: a thin stem and a white seed head, which blows away and comes back
       p.clocks = [];
@@ -100,6 +113,21 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
         // glints, when one is near, so the place is found
         const near = Math.hypot(camera.position.x - p.x, camera.position.z - p.z);
         if (near < 26 && (glintT -= dt / places.length) < 0) { glintT = 0.25; const a = Math.random() * 6.283, r = Math.random() * p.r; fx.spawn({ kind: 3, x: p.x + Math.cos(a) * r, y: p.root.position.y + 0.3 + 0.5 * Math.random(), z: p.z + Math.sin(a) * r, vy: 0.15, life: 0.6, size: [0.08, 0.03], colour: p.colour }); }
+        // (MAGICIAN: the fire is cold until it is lit with the flint: a hand coming down onto the flint strikes it)
+        if (p.key === 'fire' && p.lit < 1) {
+          const fl = { x: p.x + FLINT.at[0], z: p.z + FLINT.at[1] };
+          const on = pts.map(({ g }) => Boolean(g && Math.hypot(g.x - fl.x, g.z - fl.z) < FLINT.near));
+          pts.forEach(({ s, g }) => { if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; } });
+          p.cool -= dt;
+          if (strikesOf(on, p.was, p.cool, p.off)) strike(p, fl);
+          // (lifted away: no hand touching anything near the flint, not just slid off its edge)
+          p.off = pts.some(({ g }) => g && Math.hypot(g.x - fl.x, g.z - fl.z) < FLINT.near * 2.5) ? 0 : p.off + dt;
+          p.was = on;
+          if (p.lit < 1) p.lit = Math.max(0, p.lit - FLINT.cold * dt);
+          // (the flint glints now and then, so it is found)
+          if (near < 20 && Math.random() < dt * 1.5) fx.spawn({ kind: 3, x: fl.x + rnd(0.1), y: p.root.position.y + 0.2, z: fl.z + rnd(0.1), vy: 0.3, life: 0.5, size: [0.05, 0.02], colour: [1, 0.9, 0.7] });
+          continue;
+        }
         let touched = null;
         for (const { s, g } of pts) if (g && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack) { touched = g; if (s.right) api.touchRight = true; if (s.mouse) api.touchMouse = true; break; }
         if (!touched) { p.last = null; p.play = Math.max(0, p.play - NATURE.fade * dt); continue; }
@@ -113,9 +141,24 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
     },
   };
 
+  // ---- MAGICIAN: a strike of the flint: a crack, sparks off it into the tinder; the third, it catches ----
+  function strike(p, fl) {
+    p.cool = FLINT.every; p.lit = Math.min(1, p.lit + FLINT.per);
+    const y = p.root.position.y + 0.17;
+    for (let q = 0; q < 16; q++) { const T = 0.25 + 0.25 * Math.random(); fx.spawn({ kind: 1, x: fl.x, y, z: fl.z, vx: (p.x - fl.x) / T + rnd(1.2), vy: 0.8 + 1.6 * Math.random(), vz: (p.z - fl.z) / T + rnd(1.2), life: T, size: [0.012, 0.022], colour: [1, 0.86, 0.5] }); }
+    fx.spawn({ kind: 3, x: fl.x, y, z: fl.z, life: 0.12, size: [0.22, 0.05], colour: [1, 0.9, 0.7] });
+    sound?.cue?.('flint', { lit: p.lit });
+    if (p.lit >= 1) {
+      // (caught: a soft whump, a little flame and smoke-coloured sparks, and the embers glow)
+      for (let q = 0; q < 40; q++) fx.spawn({ kind: q < 26 ? 0 : 1, x: p.x + rnd(0.25), y: p.root.position.y + 0.12, z: p.z + rnd(0.25), vx: rnd(0.3), vy: 0.6 + 1.4 * Math.random(), vz: rnd(0.3), life: 0.5 + 0.5 * Math.random(), size: [0.05, 0.09], colour: [1, 0.6, 0.2] });
+      sound?.cue?.('catch');
+    }
+  }
+
   // ---- each place, left to itself and answering the hand ----
   function idle(p, dt) {
     const k = p.phase === 'play' ? p.play : 1;
+    if (p.key === 'fire' && p.phase === 'play' && p.lit < 1) { p.embers.material.opacity = 0.03 + 0.22 * p.lit; return; }
     if (p.key === 'fire') {
       p.embers.material.opacity = 0.25 + 0.5 * k + 0.1 * Math.sin(performance.now() / 300 + Math.random());
       const n = (0.6 + 30 * k * k) * dt;

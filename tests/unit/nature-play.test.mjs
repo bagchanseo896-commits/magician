@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 // (spells.js reads the page's address when it loads)
 globalThis.location ??= new URL('http://localhost/');
-const { createNature, gainOf, NATURE } = await import('../../src/nature.js');
+const { createNature, gainOf, NATURE, FLINT } = await import('../../src/nature.js');
 const { SPELLS } = await import('../../src/spells.js');
 
 const DT = 1 / 60;
@@ -26,11 +26,14 @@ function rig(spot) {
 const run = (r, s, f) => { for (let t = 0; t < s; t += DT) r.nature.update(DT, f(t)); };
 const wave = (t) => [{ x: 0.5 + 0.12 * Math.sin(t * 9), y: 0.5, right: true }];
 const still = () => [{ x: 0.5, y: 0.5 }];
+// (MAGICIAN: the campfire is cold until the flint by it is struck: a hand brought down onto it, n times)
+const flintAt = () => new THREE.Vector3(FLINT.at[0], 0, 3 + FLINT.at[1]);
+const strike = (r, n = 3) => { for (let k = 0; k < n; k++) { run(r, 0.15, () => [{ hit: { point: flintAt() }, right: true }]); run(r, 0.3, () => []); } };
 
 for (const key of ['fire', 'wind']) {
   test(`${key}: played with quickly it is learnt; a still hand is not enough`, () => {
     const spot = { key, r: 1.6, way: 'fast', colour: [1, 1, 1] };
-    const a = rig(spot); run(a, 25, wave); assert.ok(a.known.includes(idx(key)), `play ${a.nature.places[0].play.toFixed(2)}`);
+    const a = rig(spot); if (key === 'fire') strike(a); run(a, 25, wave); assert.ok(a.known.includes(idx(key)), `play ${a.nature.places[0].play.toFixed(2)}`);
     const b = rig(spot); run(b, 25, still); assert.equal(b.known.length, 0);
   });
 }
@@ -49,8 +52,16 @@ test('a right hand on a place is told (so it does not take out the Cleave)', () 
 
 test('play fades when left; gain by the way of the place', () => {
   const r = rig({ key: 'fire', r: 1.6, way: 'fast', colour: [1, 1, 1] });
-  run(r, 3, wave); const was = r.nature.places[0].play;
+  strike(r); run(r, 3, wave); const was = r.nature.places[0].play;
   run(r, 5, () => []); assert.ok(r.nature.places[0].play < was);
   assert.equal(gainOf('still', 1, DT), 0); assert.ok(gainOf('still', 0, DT) > 0); assert.equal(gainOf('fast', 0, DT), 0);
   assert.ok(NATURE.fade > 0);
+});
+
+test('fire: fanned cold, it does not wake; struck on the flint three times, it catches, and then fanning wakes it', () => {
+  const spot = { key: 'fire', r: 1.6, way: 'fast', colour: [1, 1, 1] };
+  const a = rig(spot); run(a, 25, wave); assert.equal(a.known.length, 0, 'not without the flint');
+  const b = rig(spot); strike(b, 2); assert.ok(b.nature.places[0].lit < 1, 'two strikes are not enough');
+  strike(b, 1); assert.ok(b.nature.places[0].lit >= 1, 'three are');
+  const c = rig(spot); run(c, 2, () => [{ hit: { point: flintAt() }, right: true }]); assert.ok(c.nature.places[0].lit < 0.5, 'a hand resting on it strikes once');
 });

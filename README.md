@@ -4,7 +4,7 @@
 
 A first-person game of finding magic in a meadow, played with your hands and body in front of a webcam.
 You start knowing one spell, Cleave. The others are not found on pages: you come to them by playing with the world.
-Stir the pond until the water answers, fan a campfire's embers, sweep through dandelions, or hold a hand still over a
+Stir the pond until the water answers, strike the flint by a cold campfire and fan its embers, sweep through dandelions, or hold a hand still over a
 wilted sprout.
 
 Built on **Small Magic v2.2.1 by Patch (MIT)**: its meadow, effects and destruction are used as they were released
@@ -43,6 +43,7 @@ Without `cam` it plays with the keyboard and mouse.
 | (water held) the right palm turned down, held | Given back: it pours into the pond. | |
 | (water held) the right hand lost | It falls. | Lost for a moment (kept) |
 | A hand on a campfire, dandelions or a sprout | Play with it, until you realise its magic. | |
+| A hand brought down onto the flint by the cold campfire, lifted, again | A strike: sparks into the tinder; the third catches. Then fanned, the fire wakes. | A hand resting on the flint (strikes once) |
 | (put away for now: `?slash`) Right index up, pinch, draw, let go | The Cleave along the line drawn, growing with use. | |
 | L / C | Show or hide the drawn hands / the webcam picture. |
 
