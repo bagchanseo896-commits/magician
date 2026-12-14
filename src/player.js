@@ -111,9 +111,11 @@ export class Walker {
   look(camera) {
     const f = this.feet, s = Math.min(1, this.speed / WALK);
     const bob = Math.sin(this.stride * BOB) * 0.028 * s, sway = Math.cos(this.stride * BOB * 0.5) * 0.016 * s;
-    camera.position.set(f.x + Math.cos(this.yaw) * sway, f.y + EYE - 0.62 * (this.duck ?? 0) + bob - 0.09 * this.landed, f.z - Math.sin(this.yaw) * sway);
+    // (MAGICIAN: leaning down to the water or the ground to touch it (reach.js): the eye comes down and forward, and looks down)
+    const ln = this.lean ?? 0, fw = (this.leanAhead ?? 0.55) * ln;
+    camera.position.set(f.x + Math.cos(this.yaw) * sway + Math.sin(this.yaw) * fw, f.y + EYE - 0.62 * (this.duck ?? 0) - (this.leanDrop ?? 1) * ln + bob - 0.09 * this.landed, f.z - Math.sin(this.yaw) * sway + Math.cos(this.yaw) * fw);
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(-this.pitch, this.yaw + Math.PI, 0);
+    camera.rotation.set(-this.pitch - (this.leanTilt ?? 0.62) * ln, this.yaw + Math.PI, 0);
   }
 
   place(x, z, yaw) {

@@ -14,7 +14,9 @@ export function createLight(root) {
   const fit = () => { const k = Math.min(devicePixelRatio, 1.5); W = cv.width = Math.round(innerWidth * k); H = cv.height = Math.round(innerHeight * k); };
   fit(); addEventListener('resize', fit);
   const trail = [], motes = [], sparks = [], bursts = [];
-  let was = 'idle', glow = 0, gatherT = 9, len = 0, lastTip = null, showHands = true;
+  // (MAGICIAN: the hands drawn flat over the view only where they are not in the world (main.js hand3d); L shows them)
+  const qs = new URLSearchParams(location.search);
+  let was = 'idle', glow = 0, gatherT = 9, len = 0, lastTip = null, showHands = !(qs.has('cam') && !qs.has('capture') && !qs.has('nohands3d'));
   const smooth = { left: null, right: null };
   addEventListener('keydown', (e) => { if (e.code === 'KeyL') showHands = !showHands; });   // L: the drawn hands on or off
   const rnd = (a) => (Math.random() * 2 - 1) * a;

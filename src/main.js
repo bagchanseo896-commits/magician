@@ -41,6 +41,8 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 import { createHands, demoSource } from './hands.js';
 import { createBook } from './book.js';
+import { REACH, handInWorld, contactOf, leanWanted } from './reach.js';
+import { createHand3D } from './hand3d.js';
 import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
@@ -323,6 +325,17 @@ const shoulders = createShoulderWalk();
 // (MAGICIAN: levitation: both palms up lifts, both pressed down crouches; it took the place of jumping and crouching
 //  from the head and shoulders, which the owner found too hard. Space held floats too, X crouches)
 const lev = window.__lev = createLevitate();
+// (MAGICIAN: the hands in the world, and touching with them (reach.js, hand3d.js); ?nohands3d: the old way, a finger pointed)
+const hands3d = hands && q.has('cam') && !capture && !q.has('nohands3d');
+const hand3d = hands3d ? createHand3D(scene) : null;
+const handPts = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3()));
+const handOn = [false, false], handBase = [0, 0];
+let leanWant = 0;
+const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
+  const fx = Math.sin(walker.yaw), fz = Math.cos(walker.yaw), f = walker.feet;
+  for (const s of [0.5, 1.1, REACH.ahead]) { const x = f.x + fx * s, z = f.z + fz * s; if (world.ground(x, z) < world.water) return true; if (nature?.places?.some((p) => p.phase === 'play' && Math.hypot(x - p.x, z - p.z) < p.r + 0.6)) return true; }
+  return false; }; })();
+window.__reach = { REACH, world, eye: camera.position, pts: handPts, on: handOn, get want() { return leanWant; }, get lean() { return walker.lean ?? 0; } };
 let kbFloat = 0, kbHeld = 0, levFx = null;
 // (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
 //  so the player sees when the game thinks they are swinging)
@@ -500,9 +513,9 @@ function tick(dt) {
     // (MAGICIAN: a hand busy with a gesture (the Cleave, the wheel, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     // (floating or crouching by the palms, the arms do not walk; walking, or a hand holding water, nothing floats)
-    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch');
+    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch' || (walker.lean ?? 0) > 0.2);
     const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
-    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)), walker.lift ?? 0);
+    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || leanWant > 0 || (walker.lean ?? 0) > 0.1, walker.lift ?? 0);
     walkMeter?.(shoulders);
     if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
     wheelHud?.(hands.wheel);
@@ -548,8 +561,17 @@ function tick(dt) {
     // the water is touched where a hand's index tip is (the right one only while it is not casting), or, with no
     // hands, at the middle of the view while the mouse is held
     const f = hands?.frame ?? {}, t = [];
-    if (f.right && hands.stage === 'idle') t.push({ ...f.right.tip, right: true });
-    if (f.left && f.left.shape !== 'fist') t.push(f.left.tip);
+    // (MAGICIAN: with the hands in the world, a hand touches what it is in (reach.js); a right index pointing is a
+    //  spell's start and touches nothing)
+    const hitOf = (k) => (hands3d ? (handOn[k] ? contactOf(handPts[k], world, camera.position) : null) : undefined);
+    const rightTouch = f.right && hands.stage === 'idle' && !(hands3d && f.right.shape === 'point');
+    if (rightTouch) t.push({ ...f.right.tip, right: true, hit: hitOf(1) });
+    if (f.left && (hands3d || f.left.shape !== 'fist') && !hands.paging) t.push({ ...f.left.tip, hit: hitOf(0) });
+    // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
+    const leanBusy = !hands3d || (shoulders.streak ?? 0) > 0 || lev.mode !== 'none' || hands.palmOn || hands.paging || hands.stage !== 'idle';
+    leanWant = leanWanted(f, aheadOf(), leanBusy);
+    walker.lean = (walker.lean ?? 0) + (leanWant - (walker.lean ?? 0)) * Math.min(1, dt * REACH.rate);
+    walker.leanDrop = REACH.drop; walker.leanTilt = REACH.tilt; walker.leanAhead = REACH.forward;
     if (!f.right && !f.left && mouseHeld) t.push({ x: 0.5, y: 0.5, mouse: true });
     play.update(dt, t);
     nature?.update(dt, t);
@@ -557,7 +579,7 @@ function tick(dt) {
     // (the water: each hand's index tip and shape; the left one even as a fist, to squeeze what it holds)
     // (floating or crouching by the palms, the hands are not in the water; the left hand turning a page is not either)
     const levOn = lev.mode === 'float' || lev.mode === 'crouch';
-    wave?.update(dt, [f.right && hands.stage === 'idle' && !levOn ? { ...f.right.tip, shape: f.right.shape } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape } : null]);
+    wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0) } : null]);
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)
@@ -618,6 +640,18 @@ function tick(dt) {
   // (and the Cleave's blows)
   if (cleave && (cleave.jolt.x || cleave.jolt.y || cleave.jolt.z)) { camera.rotateX(cleave.jolt.x); camera.rotateY(cleave.jolt.y); camera.rotateZ(cleave.jolt.z); }
   camera.updateMatrixWorld(true);
+  if (hand3d) {
+    const f = hands.frame ?? {};
+    [f.left, f.right].forEach((h, k) => {
+      handOn[k] = Boolean(h?.pts && h.pts.length >= 21);
+      if (!handOn[k]) return;
+      const sz = Math.hypot((h.pts[9].x - h.pts[0].x) * 4 / 3, h.pts[9].y - h.pts[0].y);
+      // (its usual size: learnt slowly, so a hand reached out reads as reached out)
+      handBase[k] = handBase[k] ? handBase[k] + (sz - handBase[k]) * Math.min(1, dt * 0.15) : sz;
+      handInWorld(h, camera, handBase[k], handPts[k], walker.lean ?? 0);
+    });
+    hand3d.update([handOn[0] ? handPts[0] : null, handOn[1] ? handPts[1] : null]);
+  }
   world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
   staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);
   if (me && !duel) {

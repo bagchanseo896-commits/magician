@@ -133,8 +133,9 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
         const vy = H.py == null || dt <= 0 ? 0 : (t.y - H.py) / dt, vx = H.px == null || dt <= 0 ? 0 : (t.x - H.px) / dt;
         H.vy += (vy - H.vy) * Math.min(1, dt * 14); H.fast += (Math.hypot(vx, vy) - H.fast) * Math.min(1, dt * 14);
         H.py = t.y; H.px = t.x;
-        const hit = world.aim(camera.position, H.dir.copy(ndc.set(t.x * 2 - 1, -(t.y * 2 - 1), 0.5).unproject(camera)).sub(camera.position).normalize(), 18);
-        const on = Boolean(hit.water && hit.dist < 18), p = on ? hit.point : null;
+        // (MAGICIAN: a hand in the world: in the water only if it is (reach.js); a finger pointed only without one)
+        const hit = t.hit !== undefined ? (t.hit ?? { water: false }) : world.aim(camera.position, H.dir.copy(ndc.set(t.x * 2 - 1, -(t.y * 2 - 1), 0.5).unproject(camera)).sub(camera.position).normalize(), 18);
+        const on = Boolean(hit.water && (t.hit !== undefined || hit.dist < 18)), p = on ? hit.point : null;
         api.on[h] = on;
         const speed = on && H.last ? Math.hypot(p.x - H.last.x, p.z - H.last.z) / Math.max(dt, 1e-3) : 0;
         if (on) { H.last = H.last ?? new THREE.Vector3(); H.last.copy(p); } else H.last = null;
@@ -147,6 +148,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
         if (on) {
           // the hand in the water always moves it: harder for a quicker hand
           drop(p.x, p.z, 0.35, 0.012 + Math.min(0.05, speed * 0.02));
+          // (and round each finger in it: the whole hand moves the water, not one point)
+          for (const w of hit.wet ?? []) if (R() < 0.35) drop(w.x, w.z, 0.12, 0.004 + Math.min(0.02, speed * 0.008));
           loud = Math.max(loud, Math.min(1, speed / 3));
         }
         if (what === 'slap') { drop(p.x, p.z, 0.9, 0.35); spray(p, 26, 3.2, 1.6, 0.07); burst(1, 1100, 0.45); onPlay(0.08); }

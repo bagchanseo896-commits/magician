@@ -90,7 +90,8 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, spot
     onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack)); },
     update(dt, touches) {
       api.touchRight = false; api.touchMouse = false;
-      const pts = (touches ?? []).slice(0, 2).map((s) => ({ s, g: s ? groundAt(s.x, s.y) : null }));
+      // (MAGICIAN: a hand in the world gives what it is in (reach.js); a finger pointed only without one)
+      const pts = (touches ?? []).slice(0, 2).map((s) => ({ s, g: s ? (s.hit !== undefined ? (s.hit ? s.hit.point.clone() : null) : groundAt(s.x, s.y)) : null }));
       for (const p of places) {
         idle(p, dt);
         if (p.phase === 'rising') { rise(p, dt); continue; }

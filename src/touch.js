@@ -28,16 +28,16 @@ export function createTouch({ scene, world, camera, fx, air, near = () => 0, rus
       for (let h = 0; h < 2; h++) {
         const m = marks[h], s = touches?.[h];
         if (!s || s.mouse) { m.s.visible = false; m.last = null; m.still = 0; this.on[h] = null; continue; }
-        ndc.set(s.x * 2 - 1, -(s.y * 2 - 1), 0.5).unproject(camera);
-        dir.copy(ndc).sub(camera.position).normalize();
-        const hit = world.aim(camera.position, dir, TOUCH.reach);
-        if (hit.none || hit.dist >= TOUCH.reach) { m.s.visible = false; m.last = null; this.on[h] = null; continue; }
+        // (MAGICIAN: a hand in the world gives what it is in (reach.js); a finger pointed far off only without one)
+        let hit = s.hit;
+        if (hit === undefined) { ndc.set(s.x * 2 - 1, -(s.y * 2 - 1), 0.5).unproject(camera); dir.copy(ndc).sub(camera.position).normalize(); hit = world.aim(camera.position, dir, TOUCH.reach); }
+        if (!hit || hit.none || hit.dist >= TOUCH.reach) { m.s.visible = false; m.last = null; this.on[h] = null; continue; }
         const p = hit.point; this.on[h] = hit;
         const moved = m.last ? Math.hypot(p.x - m.last.x, p.z - m.last.z) : 0, speed = moved / Math.max(dt, 1e-3);
         m.last = p.clone();
         // the light where it touches: a little larger further off (so it is seen), brighter on a place that teaches
         const k = near(p);
-        m.s.visible = true; m.s.position.set(p.x, p.y + 0.06, p.z);
+        m.s.visible = !hit.hand || k > 0; m.s.position.set(p.x, p.y + 0.06, p.z);
         m.s.scale.setScalar((0.22 + hit.dist * 0.02) * (1 + 0.6 * k) * (0.9 + 0.1 * Math.sin(performance.now() / 160)));
         m.s.material.color.copy(hit.water ? blue : gold).multiplyScalar(0.9 + 1.2 * k);
         if (hit.tree) {

@@ -83,7 +83,8 @@ export function createPlay({ scene, world, camera, fx, spells, onRealize }) {
       let touched = false;
       api.wetRight = false; api.wetMouse = false;
       (touches ?? []).slice(0, 2).forEach((s, k) => {
-        const p = s ? waterAt(s.x, s.y) : null;
+        // (MAGICIAN: a hand in the world gives what it is in (reach.js): the water only if it is in it)
+        const p = s ? (s.hit !== undefined ? (s.hit?.water ? s.hit.point.clone() : null) : waterAt(s.x, s.y)) : null;
         if (!p) { last[k] = null; return; }
         if (s.right) api.wetRight = true;
         if (s.mouse) api.wetMouse = true;
