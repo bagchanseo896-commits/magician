@@ -44,6 +44,8 @@ import { createBook } from './book.js';
 import { REACH, handInWorld, contactOf, leanWanted } from './reach.js';
 import { createHand3D } from './hand3d.js';
 import { createBook3D } from './book3d.js';
+import { createTK } from './tk.js';
+import { createTKWater } from './tkwater.js';
 import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
@@ -296,7 +298,7 @@ const cleave = staff && !duelling && SLASH ? createCleave({ air, world, ruin, fx
 const spells = staff && !duelling ? createSpells({ world, air, fx, fire, staff, beam, ruin, blast, hole, twister, time, cleave, giant, camera, walker, dom: renderer.domElement, onSelect: (i) => spellsBar.select(i), onSplash: (p, w, dt) => window.__play?.splash(p, w, dt), blocked: () => (window.__play?.phase === 'play' && window.__play.onWater?.()) || Boolean(window.__nature?.onPlace()) }) : null;
 spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
-const hands = spells ? createHands({ camera, spellKey: () => ((window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key) }) : null;
+const hands = spells ? createHands({ camera, spellKey: () => { const k = (window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key; return k === 'water' && window.__tk ? null : k; } }) : null;
 if (hands && q.has('demo')) hands.use(demoSource());
 if (hands && q.has('cam')) import('./camera.js').then((m) => m.webcamSource().then((s) => hands.use(s))).catch((e) => console.warn('no webcam source:', e));
 const book = createBook(document.body);
@@ -412,6 +414,30 @@ if (sound && spells) spells.hear = (what, o) => sound.cue(what, o);
 const ambience = sound && !capture ? createAmbience(sound) : null;
 window.__ambience = ambience;
 if (play && hands) { wave = createWave({ renderer, air, world, camera, scene, fx, sound, onPlay: (k) => play.boost?.(k) }); window.__wave = wave; }
+// (MAGICIAN: Water, the spell, with the webcam: the water moved by the hand (tk.js, tkwater.js); the page has to be open)
+const tk = wave && q.has('cam') && !capture ? createTK() : null;
+const tkw = tk ? createTKWater({ scene, camera, world, fx, wave }) : null;
+if (tk) { window.__tk = tk; window.__tkw = tkw; }
+const tkLift = new THREE.Vector3(), tkPalm = new THREE.Vector3(), tkDir = new THREE.Vector3();
+const tkBusy = () => Boolean(tk && (tk.state === 'held' || tkw.active));
+// (the lessons for it, each until it is done once, in the book's own words)
+const tkHint = (() => {
+  if (!tk) return null;
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:50%;bottom:11vh;transform:translateX(-50%);z-index:4;pointer-events:none;font:600 1.55vh "Palatino Linotype",Georgia,serif;letter-spacing:0.32em;color:#f3e4c0;text-shadow:0 1px 6px rgba(0,0,0,0.7);opacity:0;transition:opacity 0.5s';
+  document.body.appendChild(el);
+  let done = {}; try { done = JSON.parse(localStorage.getItem('magician.tk') ?? '{}'); } catch {}
+  const say = { lift: 'POINT AT THE POND, AND HOLD', sphere: 'CLOSE THE HAND: A BALL', burst: 'THEN SPREAD IT: IT BURSTS', stretch: 'BRING THE OTHER HAND: DRAW IT OUT', vortex: 'CIRCLE THE FINGER: A WHIRL', throw: 'FLICK THE HAND: THROW IT', return: 'PALM DOWN: GIVE IT BACK' };
+  return {
+    did(e) { if (say[e] && !done[e]) { done[e] = 1; try { localStorage.setItem('magician.tk', JSON.stringify(done)); } catch {} } },
+    show(open, held, ball) {
+      let k = null;
+      if (open && !held && !done.lift) k = 'lift';
+      else if (held) k = ball && !done.burst ? 'burst' : ['sphere', 'stretch', 'vortex', 'throw', 'return'].find((e) => !done[e]) ?? null;
+      el.textContent = k ? say[k] : ''; el.style.opacity = k ? 0.9 : 0;
+    },
+  };
+})();
 if (play && hands) { touch = createTouch({ scene, world, camera, fx, air, near: (g) => nature?.near(g) ?? 0, rustle: (k) => ambience?.rustle(k) }); window.__touch = touch; }
 if (sound && !capture) {
   const note = document.createElement('div'); note.id = 'mg-sound';
@@ -507,7 +533,7 @@ function tick(dt) {
   kbFloat = kbHeld > 0.35 ? Math.min(LEVITATE.max, kbFloat + 1.4 * dt) : 0;
   inp.float = kbFloat;
   // (MAGICIAN: one gesture for one thing: no page is taken while floating or crouching, no wheel while a hand holds water)
-  if (hands) { hands.noPages = lev.mode !== 'none'; hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)); }
+  if (hands) { hands.noPages = lev.mode !== 'none' || tkBusy(); hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)) || tkBusy(); }
   hands?.apply(inp, dt);
   // (a page being learnt: the gesture is only practised, the view stays on the page)
   if (window.__found?.teaching && hands?.stage !== 'idle') { inp.look.x = 0; inp.look.y = 0; }
@@ -517,9 +543,9 @@ function tick(dt) {
     // (MAGICIAN: a hand busy with a gesture (the Cleave, the wheel, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     // (floating or crouching by the palms, the arms do not walk; walking, or a hand holding water, nothing floats)
-    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch' || (walker.lean ?? 0) > 0.2);
+    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch' || (walker.lean ?? 0) > 0.2 || tkBusy());
     const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
-    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || leanWant > 0 || (walker.lean ?? 0) > 0.1, walker.lift ?? 0);
+    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || leanWant > 0 || (walker.lean ?? 0) > 0.1 || tkBusy(), walker.lift ?? 0);
     walkMeter?.(shoulders);
     if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
     wheelHud?.(hands.wheel);
@@ -568,11 +594,11 @@ function tick(dt) {
     // (MAGICIAN: with the hands in the world, a hand touches what it is in (reach.js); a right index pointing is a
     //  spell's start and touches nothing)
     const hitOf = (k) => (hands3d ? (handOn[k] ? contactOf(handPts[k], world, camera.position) : null) : undefined);
-    const rightTouch = f.right && hands.stage === 'idle' && !(hands3d && f.right.shape === 'point');
+    const rightTouch = f.right && hands.stage === 'idle' && !(hands3d && f.right.shape === 'point') && !tkBusy();
     if (rightTouch) t.push({ ...f.right.tip, right: true, hit: hitOf(1) });
     if (f.left && (hands3d || f.left.shape !== 'fist') && !hands.paging) t.push({ ...f.left.tip, hit: hitOf(0) });
     // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
-    const leanBusy = !hands3d || (shoulders.streak ?? 0) > 0 || lev.mode !== 'none' || hands.palmOn || hands.paging || hands.stage !== 'idle';
+    const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.mode !== 'none' || hands.palmOn || hands.paging || hands.stage !== 'idle';
     leanWant = leanWanted(f, aheadOf(), leanBusy);
     walker.lean = (walker.lean ?? 0) + (leanWant - (walker.lean ?? 0)) * Math.min(1, dt * REACH.rate);
     walker.leanDrop = REACH.drop; walker.leanTilt = REACH.tilt; walker.leanAhead = REACH.forward;
@@ -582,6 +608,17 @@ function tick(dt) {
     touch?.update(dt, t.filter((s) => !s.mouse));
     // (the water: each hand's index tip and shape; the left one even as a fist, to squeeze what it holds)
     // (floating or crouching by the palms, the hands are not in the water; the left hand turning a page is not either)
+    // (a hand in the water is seen through it)
+    hand3d?.wet(Boolean(t.some((s) => s.hit?.water)));
+    if (tk) {
+      const open = spells.key === 'water';
+      const canLift = (tip) => { tkDir.set(tip.x * 2 - 1, -(tip.y * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize(); const h = world.aim(camera.position, tkDir, 30); if (h.water && h.dist < 30) { tkLift.copy(h.point); return true; } return false; };
+      const ev = tk.step(dt, f, { open, canLift });
+      if (ev.includes('lift')) tkw.lift(tkLift);
+      tkw.update(dt, tk, ev, handOn[1] && f.right ? tkPalm.copy(handPts[1][0]).add(handPts[1][9]).multiplyScalar(0.5) : null, f.right?.palm ?? null);
+      for (const e of ev) { tkHint.did(e); if (e === 'lift') play.boost?.(0); }
+      tkHint.show(open, tk.state === 'held', tk.form === 'sphere');
+    }
     const levOn = lev.mode === 'float' || lev.mode === 'crouch';
     wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0) } : null]);
   }

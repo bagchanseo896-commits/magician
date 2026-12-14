@@ -45,6 +45,8 @@ export function createHand3D(scene) {
       rods.count = ri; balls.count = bi;
       rods.instanceMatrix.needsUpdate = true; balls.instanceMatrix.needsUpdate = true;
     },
+    /** (MAGICIAN) a hand in the water is seen through it (the water's surface is not see-through): drawn over it, a little blue */
+    wet(on) { if (skin.depthTest === !on) return; skin.depthTest = !on; skin.color.set(on ? '#b9b4c4' : '#d9a68a'); for (const m of [rods, balls, ...palms]) m.renderOrder = on ? 12 : 0; },
     hide() { rods.count = 0; balls.count = 0; for (const p of palms) p.visible = false; },
   };
 }

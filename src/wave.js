@@ -123,6 +123,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
     get held() { return [hands[0].held, hands[1].held]; },
     /** a touch pushing the water at (x, z): r m across, k how hard (for others: the Water spell's splash) */
     drop,
+    /** (MAGICIAN) its sounds, for Water the spell (tkwater.js): a splash, a drip */
+    burst: (...a) => burst(...a), drip: (...a) => drip(...a),
     /** One frame. touches: per hand (right, left) { x, y (the index tip, view 0..1), shape } or null. */
     update(dt, touches) {
       let loud = 0;

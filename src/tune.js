@@ -14,6 +14,7 @@ const armOf = (p) => { const a = armsOf(p); return a ? a.R - a.L : null; };
 import { TUNING } from './steer.js';
 import { PINCH, WHEEL } from './hands.js';
 import { FLIP } from './pageflip.js';
+import { TK } from './tk.js';
 import { LEVITATE } from './levitate.js';
 import { GROW } from './evolve.js';
 import { NATURE } from './nature.js';
@@ -36,6 +37,10 @@ export const KNOBS = [
   ['Float/crouch: how squarely the palms face (1 straight)', LEVITATE, 'palm', 0.3, 0.9, 0.01],
   ['Float: hold before it takes (s)', LEVITATE, 'arm', 0.1, 0.8, 0.05],
   ['Page: how far dragged to turn (of a page)', FLIP, 'turn', 0.15, 0.7, 0.01],
+  ['Water: index held on the pond to lift (s)', TK, 'hold', 0.1, 1, 0.05],
+  ['Water: flick to throw (widths/s)', TK, 'flick', 1.4, 5, 0.1],
+  ['Water: circles to whirl', TK, 'turns', 0.6, 3, 0.05],
+  ['Water: palm down to give back (s)', TK, 'downHold', 0.2, 1.2, 0.05],
   ['Page: a page\'s width (of the picture)', FLIP, 'width', 0.15, 0.5, 0.01],
   ['Pinch closes below', PINCH, 'close', 0.15, 0.5, 0.01],
   ['Pinch opens above', PINCH, 'open', 0.3, 0.8, 0.01],
