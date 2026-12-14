@@ -12,7 +12,7 @@ try {
   await p.waitForFunction(() => window.lab?.ready, null, { timeout: 180000 });
   const r = await p.evaluate(() => {
     let t = 0, lift = 0;
-    const pose = () => { const q = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0 })); q[11] = { x: 0.35, y: 0.7 - lift * 0.3, z: 0 }; q[12] = { x: 0.65, y: 0.7, z: 0 }; q[7] = { x: 0.45, y: 0.4, z: 0 }; q[8] = { x: 0.55, y: 0.4, z: 0 }; q[0] = { x: 0.5, y: 0.42, z: 0 }; q[15] = { x: 0.3, y: 0.9 - lift * 3, z: 0, v: 0.9 }; q[16] = { x: 0.7, y: 0.9 + lift * 3, z: 0, v: 0.9 }; q[13] = { x: 0.32, y: 0.8, z: 0, v: 0.9 }; q[14] = { x: 0.68, y: 0.8, z: 0, v: 0.9 }; return q; };
+    const pose = () => { const q = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0 })); q[11] = { x: 0.35, y: 0.7 - lift * 0.3, z: 0 }; q[12] = { x: 0.65, y: 0.7, z: 0 }; q[7] = { x: 0.45, y: 0.4, z: 0 }; q[8] = { x: 0.55, y: 0.4, z: 0 }; q[0] = { x: 0.5, y: 0.42, z: 0 }; q[15] = { x: 0.3, y: 0.62 - lift * 3, z: 0, v: 0.9 }; q[16] = { x: 0.7, y: 0.62 + lift * 3, z: 0, v: 0.9 }; q[13] = { x: 0.32, y: 0.8, z: 0, v: 0.9 }; q[14] = { x: 0.68, y: 0.8, z: 0, v: 0.9 }; return q; };
     window.__hands.use({ name: 'test', read: () => ({ left: null, right: null, pose: pose(), head: { yaw: 0, pitch: 0 } }) });
     window.lab.teleport(4, 40, 4, 60);
     const w = window.lab.walker, from = w.feet.clone(), eye = [];

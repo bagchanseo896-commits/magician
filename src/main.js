@@ -266,6 +266,15 @@ const steer = createSteer();
 window.__steer = steer;
 // (and walking by the shoulders moved in turn, as the owner asked: walk.js; it took the place of the left hand's pinch)
 const shoulders = createShoulderWalk();
+// (MAGICIAN: a small meter at the bottom: how near the arms' swing is to a step, and the swings counted toward walking,
+//  so the player sees when the game thinks they are swinging)
+const walkMeter = camPlay ? (() => {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:50%;bottom:1.6vh;transform:translateX(-50%);z-index:6;width:16vh;height:0.9vh;border-radius:1vh;background:rgba(0,0,0,0.35);overflow:hidden;pointer-events:none;box-shadow:0 0 0 1px rgba(255,230,180,0.25)';
+  const bar = document.createElement('div'); bar.style.cssText = 'height:100%;width:0;background:#e8c27a;transition:width 80ms linear';
+  el.appendChild(bar); document.body.appendChild(el);
+  return (w) => { bar.style.width = Math.round(w.intent * 100) + '%'; bar.style.background = w.walking ? '#8fe08a' : w.streak ? '#f0d080' : '#b8a27a'; };
+})() : null;
 let strideAim = 0, strideNow = 0;
 window.__shoulders = shoulders;
 addEventListener('keydown', (e) => { if (e.code === 'KeyK') steer.recalibrate(); });
@@ -418,6 +427,7 @@ function tick(dt) {
     // (MAGICIAN: a hand busy with a gesture (the Cleave, a fist dragging, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     const wo = shoulders.step(dt, hands.frame.pose ?? null, busy);
+    walkMeter?.(shoulders);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;

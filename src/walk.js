@@ -11,20 +11,29 @@
 // the other goes back and down), as in a march. Each swing over to the other side is a step, but only if each arm
 // moved its own good way, and the opposite way to the other, since the last (the first, from where each rests): one arm
 // alone, both arms raised together
-// (a cast), a small movement of the hands (a pinch, a fist, a page) and the shoulders shifting are not walking. The
-// first big swing starts it; it keeps on while the arms are swinging and stops about a quarter of a second after they
-// go still (by how fast they move, not a timer); its speed follows the smoothed rhythm, not each step. While a hand is busy with a gesture
+// (a cast), one arm raised or lowered, a small movement of the hands (a pinch, a fist, a page) and the shoulders
+// shifting are not walking. Only the body's own pictures count (never the smoothed hands), each picture once, and only
+// arms seen well: wrist and elbow both sure, the wrist not at the picture's edge (MediaPipe guesses a hidden arm there,
+// and a guessed arm swinging by itself walked the player). Two big swings over in turn start it (three when the
+// pictures come slowly, under 10 a second); it keeps on while the arms are swinging and stops about a third of a second
+// after they go still (by how fast they move, not a timer); its speed follows the smoothed rhythm, not each step. While a hand is busy with a gesture
 // (`busy` in step()) nothing counts.
 export const WALK = {
   big: 0.55,        // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
-  each: 0.5,        // and each arm must have moved this part of that, the other way to the other arm, since the last
+  each: 0.5,        // and each arm on its own must have moved this part of that, the other way to the other arm, since the last
+  start: 2,         // swings over in turn, each a step, to start walking (one more when the pictures come slowly)
+  sure: 0.7,        // how sure MediaPipe must be of each wrist and elbow
+  edge: 0.92,       // a wrist lower than this (a part of the picture's height), or at its sides, is not counted
   slow: 1.6,        // s: the slow part (how they sit) that is taken away, so only the swinging is left
   within: 1.0,      // s: two steps this close together and they are walking
   hold: 0.25,       // s after the last step, with the arms gone still, that it stops (and at most 1.2 s with no step)
   stillFor: 0.2,    // s the arms must be still for (the turn at the top of a slow swing is shorter)
   still: 1.0,       // the arms' difference moving slower than this (shoulder widths a second) is still
-  pace: 1.6,        // steps a second for full walking pace (forward 1); quicker runs, up to top
-  top: 1.6,         // the most forward goes (over about 1.25 the game runs)
+  stride: 0.7,      // m a step of the arms takes them: each step owes this much ground, walked over and then no more
+  slowest: 0.9, walk: 1.4, run: 2.8, // m/s: the pace of a step (a slow rhythm, an ordinary one, the quickest)
+  runAt: 2.4,       // steps a second over which they run
+  body: 4.2,        // m/s the player goes at forward 1 (player.js WALK): forward is m/s over this
+  pace: 1.6, top: 1.6,  // (kept for the tuning panel)
   swing: 0.035,     // (the shoulders' swing for the tuning panel's meter; they no longer walk)
 };
 
@@ -54,9 +63,10 @@ export function armOf(pose) {
  *  of the shoulders' width; null unless both arms are seen. */
 export function armsOf(pose) {
   if (!pose || pose.length < 17) return null;
-  const seen = (p) => p && (p.v == null || p.v > 0.5);
+  const seen = (p) => p && (p.v == null || p.v > WALK.sure);
   const ls = pose[11], rs = pose[12], w = Math.hypot(ls.x - rs.x, ls.y - rs.y) || 1e-3;
-  const one = (wr, el, sh) => (seen(wr) ? (sh.y - wr.y) - 0.6 * ((wr.z ?? 0) - (sh.z ?? 0)) : seen(el) ? 1.6 * ((sh.y - el.y) - 0.6 * ((el.z ?? 0) - (sh.z ?? 0))) : null);
+  // (the wrist only, and only with its elbow seen too: an arm half seen, or out at the edge, is not read at all)
+  const one = (wr, el, sh) => (seen(wr) && seen(el) && wr.y < WALK.edge && wr.x > 0.02 && wr.x < 0.98 ? (sh.y - wr.y) - 0.6 * ((wr.z ?? 0) - (sh.z ?? 0)) : null);
   const L = one(pose[15], pose[13], ls), R = one(pose[16], pose[14], rs);
   return L == null || R == null ? null : { L: L / w, R: R / w };
 }
@@ -70,9 +80,10 @@ export function headOfPose(pose) {
 }
 
 export function createShoulderWalk(T = WALK) {
-  let shBase = null, base = null, baseL = null, baseR = null, prevD = null, spd = 0, stillT = 0, side = 0, at = null, lastStep = -9, prevStep = -9, t = 0, speed = 0, steps = 0, rate = 0, walking = false;
+  let shBase = null, base = null, prevD = null, spd = 0, stillT = 0, side = 0, at = null, lastStep = -9, t = 0, speed = 0, steps = 0, rate = 0, walking = false;
+  let seenPose = null, lastPoseT = -1, poseGap = 0.1, streak = 0, intent = 0, owed = 0, lostT = 0;
   const api = {
-    /** 0..top: how fast they walk now (over 1 is running) */
+    /** how fast they walk now, as forward (m/s over WALK.body) */
     get speed() { return speed; },
     /** steps taken (for the sound of feet and the bob of the view) */
     get steps() { return steps; },
@@ -81,40 +92,58 @@ export function createShoulderWalk(T = WALK) {
     get armBase() { return base ?? 0; },
     get both() { return false; },
     get walking() { return walking; },
+    /** 0..1: how near the arms' swing is to a step (the meter on screen); and the swings in turn counted so far */
+    get intent() { return intent; },
+    get streak() { return streak; },
     /** One frame: the pose (or null), and whether a hand is busy with a gesture. Gives back how far forward to go
-     *  (0..top) and whether a step fell this frame. */
+     *  (0..top) and whether a step fell this frame. The same pose given again (the body is found less often than the
+     *  game draws) is read once. */
     step(dt, pose, busy = false) {
       t += dt;
       let stepped = false;
-      const sw = swingOf(pose); if (sw != null) shBase = shBase == null ? sw : shBase + (sw - shBase) * Math.min(1, dt / T.slow);
-      const a = armsOf(pose);
+      const fresh = pose !== seenPose; seenPose = pose;
+      if (fresh && pose) { if (lastPoseT >= 0) poseGap += (t - lastPoseT - poseGap) * 0.2; lastPoseT = t; }
+      const a = fresh ? armsOf(pose) : undefined;
+      if (fresh) {
+        const sw = swingOf(pose); if (sw != null) shBase = shBase == null ? sw : shBase + (sw - shBase) * Math.min(1, poseGap / T.slow);
+      }
+      // (an arm lost for a moment, as at the bottom of a big swing, is waited for; lost for longer, all starts again)
+      if (a) lostT = 0; else if (fresh) lostT += Math.max(dt, poseGap);
+      if (lostT > 0.6) { streak = 0; intent = 0; prevD = null; side = 0; at = null; }
+      if (busy) { streak = 0; }
       if (a) {
+        const gap = Math.max(1e-3, t - (api._lastA ?? t - poseGap)); api._lastA = t;
         const d = a.R - a.L;
-        base = base == null ? d : base + (d - base) * Math.min(1, dt / T.slow);
-        baseL = baseL == null ? a.L : baseL + (a.L - baseL) * Math.min(1, dt / T.slow); baseR = baseR == null ? a.R : baseR + (a.R - baseR) * Math.min(1, dt / T.slow);
-        if (prevD != null && dt > 0) spd += (Math.abs(d - prevD) / dt - spd) * Math.min(1, dt * 15);
+        base = base == null ? d : base + (d - base) * Math.min(1, gap / T.slow);
+        if (prevD != null) spd += (Math.abs(d - prevD) / gap - spd) * Math.min(1, gap * 8);
         prevD = d;
         const off = d - base, now = off > T.big ? 1 : off < -T.big ? -1 : 0;
+        intent = Math.min(1, Math.abs(off) / T.big);
         if (now && now !== side) {
-          // a swing over: a step if both arms went their own good way, opposite ways, since the last swing over
-          const from = side === 0 || !at ? { L: baseL, R: baseR } : at, need = side === 0 || !at ? T.big * T.each * 0.5 : T.big * T.each;
-          const ok = Math.sign(a.L - from.L) !== Math.sign(a.R - from.R) && Math.min(Math.abs(a.L - from.L), Math.abs(a.R - from.R)) > need;
+          // a swing over: a step only if each arm on its own went its own good way, opposite ways, since the last
+          // swing over (one arm raised while the other stays is never one)
+          const ok = at && Math.sign(a.L - at.L) !== Math.sign(a.R - at.R) && Math.min(Math.abs(a.L - at.L), Math.abs(a.R - at.R)) > T.big * T.each;
           if (ok && !busy) {
-            const gap = t - lastStep;
-            prevStep = lastStep; lastStep = t; steps++; stepped = true;
-            if (walking && gap < T.within) rate += (1 / gap - rate) * 0.5;
-            else if (!walking) { rate = T.pace * 0.8; walking = true; }   // (the first big swing: off at once, at a walk)
-          }
+            const g = t - lastStep;
+            streak = g < T.within ? streak + 1 : 1;
+            lastStep = t; steps++; stepped = true;
+            const need = T.start + (poseGap > 0.1 ? 1 : 0);
+            if (walking) { rate += (1 / g - rate) * 0.5; owed = Math.min(T.stride * 1.5, owed + T.stride); }
+            else if (streak >= need) { rate = 1 / g; walking = true; owed = T.stride; }   // (a step owes its ground; never more than one and a half queued)
+          } else streak = 0;
           side = now; at = { L: a.L, R: a.R };
-        }
+        } else if (!at) at = { L: a.L, R: a.R };
       }
-      // (keeps on while the arms swing; stops a quarter of a second after they go still)
-      if (!a) spd *= Math.max(0, 1 - dt * 10);
-      stillT = spd < T.still ? stillT + dt : 0;   // (still for a moment: not the turn at the top of a slow swing)
-      if (walking && ((t - lastStep > T.hold && stillT > T.stillFor) || t - lastStep > 1.6)) { walking = false; rate = 0; }
-      const want = walking ? Math.min(T.top, rate / T.pace) : 0;
-      speed += (want - speed) * Math.min(1, dt * (want > speed ? 6 : 10));
-      if (speed < 0.02 && !walking) speed = 0;
+      // (keeps on while the arms swing; stops about a third of a second after they go still, or are lost)
+      if (lostT > 0.6) spd = 0;
+      if (fresh) stillT = spd < T.still ? stillT + Math.max(dt, poseGap) : 0;
+      if (walking && ((t - lastStep > T.hold && stillT > T.stillFor) || t - lastStep > 1.2 || busy)) { walking = false; rate = 0; streak = 0; }
+      if (t - lastStep > T.within && !walking) streak = 0;
+      // (the ground owed is walked at the rhythm's pace, and when it is walked they stand: no coasting on)
+      if (!walking) owed = Math.min(owed, 0);
+      const mps = owed > 0 ? Math.max(T.slowest, Math.min(rate > T.runAt ? T.run : T.walk * 1.15, T.stride * rate)) : 0;
+      owed = Math.max(0, owed - mps * dt);
+      speed = mps / T.body;
       return { forward: speed, stepped };
     },
   };
