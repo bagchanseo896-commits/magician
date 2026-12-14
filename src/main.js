@@ -43,6 +43,7 @@ import { createHands, demoSource } from './hands.js';
 import { createBook } from './book.js';
 import { REACH, handInWorld, contactOf, leanWanted } from './reach.js';
 import { createHand3D } from './hand3d.js';
+import { createBook3D } from './book3d.js';
 import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
@@ -299,6 +300,9 @@ const hands = spells ? createHands({ camera, spellKey: () => ((window.__play?.we
 if (hands && q.has('demo')) hands.use(demoSource());
 if (hands && q.has('cam')) import('./camera.js').then((m) => m.webcamSource().then((s) => hands.use(s))).catch((e) => console.warn('no webcam source:', e));
 const book = createBook(document.body);
+// (MAGICIAN: the spellbook as a real book in the first person (book3d.js); ?flatbook: the flat one drawn over the view)
+const book3d = !capture && !q.has('flatbook') ? createBook3D(scene, { renderer }) : null;
+if (book3d) book.flat?.(false);
 window.__book = book;
 if (q.has('modelcheck')) import('./camera.js').then(async (m) => { const t0 = performance.now(); const mk = await m.loadMarker(); const c = document.createElement('canvas'); c.width = 64; c.height = 64; const r = mk.detectForVideo(c, performance.now()); window.__model = { ok: true, ms: Math.round(performance.now() - t0), hands: r.landmarks.length }; }).catch((e) => { window.__model = { ok: false, error: String(e?.message ?? e) }; });
 const light = createLight(document.body);
@@ -306,13 +310,13 @@ const light = createLight(document.body);
 //  realised at the pond. ?pages brings back the old way, loose pages in the meadow; ?allpages has every spell at once.)
 const pagesWay = q.has('pages');
 const found = spells ? createDiscovery({ scene, world, camera, spells, walker, places: pagesWay ? undefined : [], onTeach: (spell) => book.teach(spell), onLeave: () => book.untaught(), onFound: (spell) => book.learned(spell) }) : null;
-const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells, onRealize: (spell) => book.learned(spell) }) : null;
+const play = spells && !pagesWay ? createPlay({ scene, world, camera, fx, spells, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__play = play;
-const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => book.learned(spell) }) : null;
+const nature = play ? createNature({ scene, world, camera, fx, spells, onRealize: (spell) => { book.learned(spell); book3d?.learned(spell); } }) : null;
 window.__nature = nature;
 let touch = null, wave = null;   // (MAGICIAN: made once the sound is there, below)
 if (play && SLASH) spells.learn(SPELLS.findIndex((s) => s.key === 'cleave'));
-if (found && q.has('allpages')) { found.learnAll(); if (play) { SPELLS.forEach((s, i) => { if (!s.sandbox) spells.learn(i); }); spells.select(SPELLS.findIndex((s) => s.key === 'cleave')); } }
+if (found && q.has('allpages')) { found.learnAll(); if (play) { SPELLS.forEach((s, i) => { if (!s.sandbox && (SLASH || s.key !== 'cleave')) spells.learn(i); }); spells.select(SPELLS.findIndex((s) => s.key === (SLASH ? 'cleave' : 'water'))); } }
 let mouseHeld = false;
 addEventListener('mousedown', (e) => { if (e.button === 0) mouseHeld = true; });
 addEventListener('mouseup', (e) => { if (e.button === 0) mouseHeld = false; });
@@ -329,7 +333,7 @@ const lev = window.__lev = createLevitate();
 const hands3d = hands && q.has('cam') && !capture && !q.has('nohands3d');
 const hand3d = hands3d ? createHand3D(scene) : null;
 const handPts = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3()));
-const handOn = [false, false], handBase = [0, 0];
+const handOn = [false, false], handBase = [0, 0], bookHand = new THREE.Vector3();
 let leanWant = 0;
 const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
   const fx = Math.sin(walker.yaw), fz = Math.cos(walker.yaw), f = walker.feet;
@@ -546,7 +550,7 @@ function tick(dt) {
   // (MAGICIAN: a page turned by the left pinch dragged (pageflip.js), or [ and ] on the keyboard; a turn is heard)
   const pageKey = pageKeys.splice(0).reduce((a, k) => a + k, 0);
   const turnTo = (hands?.flip ?? 0) || pageKey;
-  if (turnTo && spells) { spells.select(spells.selected + turnTo); sound?.cue('page'); }
+  if (turnTo && spells) { const from = spells.key ? SPELLS[spells.selected] : null; spells.select(spells.selected + turnTo); sound?.cue('page'); if (spells.key && from?.key !== spells.key) book3d?.turned(turnTo, from); }
   // (a page being learnt: the gesture made, by hand (it came to its end) or by a click, gives it to the book)
   if (found?.teaching && ((hands?.stage === 'cut' && handsWas !== 'cut') || clicked)) found.made();
   handsWas = hands?.stage; clicked = false;
@@ -651,6 +655,13 @@ function tick(dt) {
       handInWorld(h, camera, handBase[k], handPts[k], walker.lean ?? 0);
     });
     hand3d.update([handOn[0] ? handPts[0] : null, handOn[1] ? handPts[1] : null]);
+  }
+  if (book3d && spells) {
+    const ks = spells.known.filter((i) => !SPELLS[i].sandbox), at = ks.indexOf(spells.selected), f = hands?.frame ?? {};
+    const peek = (d) => (ks.length > 1 && at >= 0 ? SPELLS[ks[(at + d + ks.length) % ks.length]] : null);
+    // (the left hand seen open and at rest: the book lies by it)
+    const rests = hand3d && handOn[0] && f.left?.shape === 'open' && !hands.paging && !hands.palmOn && lev.mode === 'none' && !(walker.lean > 0.1);
+    book3d.update({ dt, camera, walker, spell: spells.key ? SPELLS[spells.selected] : null, next: peek(1), prev: peek(-1), n: ks.length, of: play ? 5 : (found?.total ?? 5), curl: hands?.curl ?? 0, leftHand: rests ? bookHand.copy(handPts[0][0]).add(handPts[0][9]).multiplyScalar(0.5) : null });
   }
   world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
   staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);

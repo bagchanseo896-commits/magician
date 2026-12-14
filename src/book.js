@@ -96,6 +96,8 @@ export function createBook(root) {
   };
   let curled = false;
   return {
+    /** (MAGICIAN) the flat book and its name shown or not (not, with the book in the world: book3d.js) */
+    flat(on) { svg.style.display = on ? '' : 'none'; name.style.display = on ? '' : 'none'; },
     /** the spell in hand (or null), and how many pages are found of how many */
     show(spell, n, of) {
       tally.textContent = `${n} / ${of}`;
