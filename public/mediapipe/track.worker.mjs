@@ -10,7 +10,7 @@
 // MediaPipe Tasks Vision (Google, Apache-2.0; see LICENSE and NOTICE here), the module build of its wasm.
 const here = new URL(import.meta.url), base = new URL('./', import.meta.url).href;
 const ROLE = here.searchParams.get('role') ?? 'hand', TRACK = here.searchParams.get('track') ?? 'cpu';
-const DELEGATE = ROLE === 'hand' ? (TRACK === 'gpu' ? 'GPU' : 'CPU') : TRACK === 'cpu' ? 'CPU' : 'GPU';
+const DELEGATE = ROLE === 'hand' ? (TRACK === 'gpu' || TRACK === 'handgpu' ? 'GPU' : 'CPU') : TRACK === 'cpu' || TRACK === 'handgpu' ? 'CPU' : 'GPU';
 let task = null, lightAt = -1e9, light = null;
 const lc = new OffscreenCanvas(32, 24), lg = lc.getContext('2d', { willReadFrequently: true });
 async function init() {
@@ -19,7 +19,7 @@ async function init() {
   task = ROLE === 'hand'
     ? await vision.HandLandmarker.createFromOptions(files, {
       baseOptions: { modelAssetPath: `${base}hand_landmarker.task`, delegate: DELEGATE },
-      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.45, minTrackingConfidence: 0.4,
+      runningMode: 'VIDEO', numHands: 2, minHandDetectionConfidence: 0.4, minHandPresenceConfidence: 0.35, minTrackingConfidence: 0.3,   // (MAGICIAN: lower, so a blurred or half-seen hand is still taken)
     })
     : await vision.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: `${base}pose_landmarker_lite.task`, delegate: DELEGATE }, runningMode: 'VIDEO', numPoses: 1 });
   // (run twice on blank pictures, so its first real run, which is slow while it makes what it needs, happens while the

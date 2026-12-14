@@ -4,6 +4,7 @@
 //   public/mediapipe/vision_bundle.mjs and public/mediapipe/wasm/*   from the npm package @mediapipe/tasks-vision (Apache-2.0)
 //   public/mediapipe/hand_landmarker.task                             Google's hand landmarker model (Apache-2.0)
 // Opened with ?cam. The picture is mirrored, so the hand on the right of the view is the player's right hand.
+import { createKeeper } from './keep.js';
 import { handSmoother } from './filter.js';
 import { shapeOf } from './hands.js';
 import { headOfPose } from './walk.js';
@@ -143,11 +144,14 @@ export async function webcamSource() {
   const track = window.__track = { mode: 'worker', results: 0, ms: 0, poses: 0, pose: pOk };
   let hands = { left: null, right: null }, pose = null, head = null, handBusy = false, poseBusy = !pOk, last = -1, stamp = 0, poseAt = -1e9;
   const smooth = smoothed(), raw = new URLSearchParams(location.search).has('rawhands');
+  const keeper = createKeeper(), noKeep = new URLSearchParams(location.search).has('nokeep');
   const ease = (k, v, a = 0.1) => { track[k] = (track[k] ?? v) + (v - (track[k] ?? v)) * a; };
   handW.onmessage = (e) => {
     handBusy = false;
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
-    hands = handsOf(d.hands ?? [], d.sides ?? []); stamp = d.t ?? performance.now();
+    stamp = d.t ?? performance.now();
+    // (MAGICIAN: a hand the picture missed (quick, blurred, a little out of it) kept through it: keep.js)
+    hands = noKeep ? handsOf(d.hands ?? [], d.sides ?? []) : keeper.step(handsOf(d.hands ?? [], d.sides ?? []), pose, stamp / 1000);
     // (how old a picture's hands are when they come back: taken, sent, found)
     if (d.light != null) track.light = d.light; ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
   };
