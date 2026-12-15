@@ -10,7 +10,14 @@
 // FLIP.flickAt of the way.) Pure: tested (tests/unit/pageflip.test.mjs).
 import { pinchOf } from './steer.js';
 
+// (From the owner: no page turned by an open palm swept across. A hand with its index straight out (and so not bent to
+// meet the thumb) takes no page, however near the thumb's tip looks: an open hand, the fingers together, seen at a slant,
+// can read as a pinch. A real pinch, closed or an OK sign, has the index bent to the thumb.)
+/** whether the index is straight out: its tip further from the wrist than its middle joint by FLIP.straight */
+export function indexOut(pts, T = FLIP) { if (!pts || pts.length < 21) return false; const d = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y); return d(0, 8) > d(0, 6) * T.straight; }
+
 export const FLIP = {
+  straight: 1.25, // the index this much further out at its tip than its middle joint: straight, no pinch
   close: 0.32,    // the pinch closes below this (thumb to index over the palm's length)
   open: 0.5,      // and lets go above this
   hold: 0.06,     // s the pinch is held before it takes the corner
@@ -45,7 +52,7 @@ export function createPageFlip(T = FLIP) {
         if (openFor >= T.release) return api.letGo();
         return 0;
       }
-      if (busy || !left || p == null || left.shape === 'fist') { closedFor = 0; return 0; }
+      if (busy || !left || p == null || left.shape === 'fist' || indexOut(left.pts, T)) { closedFor = 0; return 0; }
       closedFor = p < T.close ? closedFor + dt : 0;
       if (closedFor >= T.hold) { held = true; x0 = left.palm.x; drag = 0; lostFor = 0; openFor = 0; vel = 0; }
       return 0;

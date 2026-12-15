@@ -5,7 +5,7 @@
 //   1. BOTH FISTS & STEER        both fists before you (any height), turned like a steering wheel (the view turned about 45 degrees)
 //   2. OPEN HANDS, SWING ARMS   both arms swung wide and in turn, hands open (3 m walked)
 //   3. PINCH, DRAW, RELEASE     the right index up, then pinched, drawn across and let go (a Cleave cut)
-//   4. PINCH & SWEEP THE PAGE   the left pinch (or two fingers) swept sideways (a page turned)
+//   4. PINCH & DRAG THE PAGE    the left thumb and index pinched, dragged sideways (a page turned); an open palm does not
 // It sits at the top of the view, so the world can be seen answering. SKIP (or Esc) ends it.
 const KEY = 'magician.intro';
 const G = '#f0d89c', S = 'stroke="#f0d89c" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"';

@@ -41,3 +41,13 @@ test('(from the owner: the pages turned badly) a pinch opening for a picture as 
   // the same distance slowly, let go still: falls back
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 30), ...Array(6).fill(L(0.54, 0.1)), ...release(0.54)]).f, 0, 'slow, short: falls back');
 });
+
+// (from the owner: no page turned by an open palm swept across)
+test('an open palm swept across turns no page, even if its thumb looks near its index; a real pinch (index bent to it) does', () => {
+  // points: wrist at 0.6; the index straight out (tip twice as far as its middle joint) or bent back toward the thumb
+  const pts = (x, straight) => { const P = Array.from({ length: 21 }, () => ({ x, y: 0.6, z: 0 })); P[9] = { x, y: 0.5, z: 0 }; P[6] = { x, y: 0.42, z: 0 }; P[8] = straight ? { x, y: 0.3, z: 0 } : { x: x - 0.02, y: 0.44, z: 0 }; P[4] = { x: x - 0.02, y: straight ? 0.33 : 0.45, z: 0 }; return P; };
+  const H = (x, straight, pinch) => ({ shape: 'open', pinch, palm: { x, y: 0.5 }, pts: pts(x, straight) });
+  const sweep = (straight) => run(createPageFlip(), [...Array.from({ length: 6 }, () => H(0.6, straight, 0.1)), ...Array.from({ length: 10 }, (_, i) => H(0.6 - 0.02 * (i + 1), straight, 0.1)), ...Array(4).fill(H(0.4, straight, 0.9))]).f;
+  assert.equal(sweep(true), 0, 'open palm swept');
+  assert.equal(sweep(false), 1, 'pinched and dragged');
+});
