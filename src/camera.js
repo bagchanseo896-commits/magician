@@ -88,7 +88,8 @@ export const cleanHands = (hands, now) => (RAWPOSE ? hands : POSES.step(hands, n
 const GAP = 150;
 /** (the depth of each point, which the filter does not carry, from the picture's own: the palm's facing needs it) */
 const withZ = (m, pts) => { for (let i = 0; i < m.length; i++) m[i].z = pts[i]?.z ?? 0; return m; };
-function smoothed() {
+/** (the hands between pictures, made for the checks too: tools/tk-smooth.mjs) */
+export function smoothed() {
   const sm = { left: handSmoother(), right: handSmoother() }, had = { left: false, right: false }, kept = { left: null, right: null }, seenAt = { left: 0, right: 0 };
   return (raw, stamp, now) => {
     const out = { left: null, right: null };

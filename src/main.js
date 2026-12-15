@@ -367,6 +367,7 @@ spellsBar.select(spells?.selected ?? 0);
 // (web-magic: hands cast the Cleave; ?demo plays a scripted pair, ?cam the webcam; the book by the left hand)
 const hands = spells ? createHands({ camera, spellKey: () => { const k = (window.__play?.wetRight && window.__play.phase === 'play') || window.__nature?.touchRight ? null : window.__found?.teaching?.key ?? spells.key; return (k === 'water' && window.__tk) || (k === 'growth' && window.__growSpell) ? null : k; } }) : null;
 if (hands && q.has('demo')) hands.use(demoSource());
+if (hands && q.has('cam') && q.has('probe')) import('./camera.js').then((m) => { window.__smoothed = m.smoothed; });
 if (hands && q.has('cam')) import('./camera.js').then((m) => m.webcamSource().then((s) => hands.use(s))).catch((e) => console.warn('no webcam source:', e));
 const book = createBook(document.body);
 // (MAGICIAN: the spellbook as a real book in the first person (book3d.js); ?flatbook: the flat one drawn over the view)
