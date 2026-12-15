@@ -33,12 +33,13 @@ try {
   const step = async (name, run) => {
     await p.evaluate(() => { window.__worst = 0; });
     await run();
+    // (the longest frame read first: the programs' keys below are large, and reading them stops the page a moment itself)
+    const worst = await p.evaluate(() => window.__worst);
     const now = await keys(), fresh = now.filter((k) => !seen.includes(k)); seen = now;
     // (what a new one differs in from the nearest built before)
     const nf = await full(), ff = nf.filter((k) => !seenFull.includes(k));
     for (const f of ff) { const ft = f.split(','); let best = null, bd = 1e9; for (const o of seenFull) { const ot = o.split(','); if (ot.length !== ft.length) continue; const d = ft.filter((x, i) => x !== ot[i]).length; if (d < bd) { bd = d; best = ot; } } console.log('    new program: ' + ft.slice(0, 2).join(',') + (best ? '; nearest differs in ' + bd + ': ' + ft.map((x, i) => (x !== best[i] ? i + ':' + best[i] + '->' + x : null)).filter(Boolean).slice(0, 6).join('  ') : ' (none like it)')); }
     seenFull = nf;
-    const worst = await p.evaluate(() => window.__worst);
     console.log(`${name.padEnd(28)} worst ${worst.toFixed(0).padStart(4)} ms  new programs ${fresh.length}${fresh.length ? ': ' + fresh.map((k) => k.split('|')[0] || '(unnamed)').join(', ') : ''}`);
   };
   const learn = (key) => p.evaluate((k) => { const i = window.__SPELLS.findIndex((s) => s.key === k); window.__spells.learn(i); window.__spells.select(i); }, key);

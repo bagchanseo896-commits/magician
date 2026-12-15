@@ -193,6 +193,7 @@ function fitView() {
 addEventListener('resize', fitView);
 
 const scene = new THREE.Scene();
+if (q.has('probe')) window.__scene = scene;   // (and the scene)
 lap('start');
 const air = createAir();
 // (MAGICIAN: the touched water's wave field, read by the pond's surface: set by wave.js once it is made)

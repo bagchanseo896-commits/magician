@@ -100,8 +100,10 @@ export function createBook(root) {
     flat(on) { svg.style.display = on ? '' : 'none'; name.style.display = on ? '' : 'none'; },
     /** the spell in hand (or null), and how many pages are found of how many */
     show(spell, n, of) {
-      tally.textContent = `${n} / ${of}`;
-      if (spell?.key === shown) return;
+      // (MAGICIAN: only what changed: no page held is null, as `shown` is; before, it was undefined, and every frame with
+      //  no page held set the page turning again and measured it, a layout forced each frame)
+      const tl = `${n} / ${of}`; if (tally.textContent !== tl) tally.textContent = tl;
+      if ((spell?.key ?? null) === shown) return;
       shown = spell?.key ?? null; name.textContent = spell ? spell.name : '';
       while (emblem.firstChild) emblem.removeChild(emblem.firstChild);
       for (const p of (spell ? EMBLEMS[spell.key] : null) ?? []) el('path', { d: p.d, fill: p.fill ? ink : 'none', stroke: p.fill ? 'none' : ink, 'stroke-width': p.thin ? 0.5 : 1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, emblem);
