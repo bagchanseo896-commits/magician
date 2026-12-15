@@ -27,7 +27,7 @@ test('the wheel turned right turns right, a little slowly and more faster', () =
   assert.ok(small > 0 && small < 0.25, `10 degrees: ${small.toFixed(3)} rad in 2 s`);
   assert.ok(big > small * 4, `40 degrees: ${big.toFixed(2)} rad in 2 s`);
   assert.ok(less < 0, 'turned left: left');
-  assert.equal(run(3), 0, 'within the dead zone: nothing');
+  assert.equal(run(2), 0, 'within the dead zone: nothing');
 });
 
 test('the wheel is grabbed where it is: held tilted from the start, nothing turns', () => {
@@ -37,7 +37,7 @@ test('the wheel is grabbed where it is: held tilted from the start, nothing turn
 test('a fist opened lets go, and the turn stops at once; fists low down grab nothing', () => {
   const h = fresh(); play(h, hold(6, () => wheel(0))); play(h, hold(20, () => wheel(0.5)));
   assert.equal(play(h, hold(10, () => wheel(0.5, 0.5, 'fist', 'open'))).turned, 0, 'one hand opened');
-  const low = fresh(); play(low, hold(6, () => wheel(0, 0.9))); assert.equal(play(low, hold(30, () => wheel(0.5, 0.9))).turned, 0, 'resting low');
+  const low = fresh(); play(low, hold(6, () => wheel(0, 0.97))); assert.equal(play(low, hold(30, () => wheel(0.5, 0.97))).turned, 0, 'resting low');
 });
 
 test('the wheel\'s curve: smooth from nothing at the dead zone up to the full rate', () => {
@@ -56,3 +56,17 @@ test('a page: pinched, dragged and let go turns it (either way); two fingers or 
 });
 
 // (which hand is which: tests/unit/sides.test.mjs)
+
+// (MAGICIAN, from the owner: the wheel turned left turns left. As the player holds it: their left fist down, their right
+//  up. The camera sees them facing it, so in its own picture the player's right hand is on its left; the game mirrors it
+//  (camera.js seenOf: x = 1 - x). From the camera's own points, through that, to the turn.)
+import { seenOf } from '../../src/camera.js';
+test('the wheel turned left as the player holds it (left fist down, right fist up): the view turns left; and the wheel drawn turns the same way', () => {
+  const fist = (x, y) => Array.from({ length: 21 }, (_, i) => [x + (i % 3) * 0.004, y - (i === 9 ? 0.05 : 0.02), 0]);
+  // in the camera's own picture: the player's right hand on its left (x 0.3), raised (y 0.42); their left on its right, lowered
+  const cam = (tilt) => { const [a, b] = seenOf([fist(0.3, 0.5 - tilt), fist(0.7, 0.5 + tilt)]); const L = a.palm.x < b.palm.x ? a : b, R = L === a ? b : a; return { both: true, left: { ...L, shape: 'fist' }, right: { ...R, shape: 'fist' } }; };
+  const h = fresh(); play(h, hold(8, () => cam(0)));
+  const turned = play(h, hold(40, () => cam(0.1))).turned;
+  assert.ok(turned < 0, 'turned left: ' + turned.toFixed(3) + ' (look.x below 0: player.js yaw -= look.x, the view turns left)');
+  assert.ok(h.wheel < 0, 'the wheel drawn: rotate(' + (h.wheel * 57.3).toFixed(0) + ' deg), anticlockwise as seen');
+});

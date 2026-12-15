@@ -79,3 +79,28 @@ test('the shoulders\' swing and the head turn read from a pose', () => {
   assert.ok(headOfPose(pose({ turn: 1 })).yaw > 0.5);
   assert.ok(Math.abs(headOfPose(pose()).yaw) < 1e-9);
 });
+
+// (MAGICIAN, from the owner: walking is with the hands open; fists are the wheel)
+import { openOf } from '../../src/walk.js';
+test('the same swings with the hands closed into fists: never a step; open: walking', () => {
+  const swing = (open) => { const w = createShoulderWalk(), f = every(30, march(0.6, 0.8)); let n = 0; for (let t = 0; t < 4; t += DT) if (w.step(DT, f(t), false, open).stepped) n++; return { n, walking: w.walking }; };
+  assert.equal(swing(false).n, 0, 'fists');
+  assert.equal(swing(true).walking, true, 'open');
+});
+test('the hands said open: none a fist, one open; none seen: as before; pointing or pinching: not', () => {
+  const H = (shape) => ({ shape });
+  assert.equal(openOf({ left: H('open'), right: H('other') }), true);
+  assert.equal(openOf({ left: H('open'), right: H('fist') }), false);
+  assert.equal(openOf({ left: null, right: null }, true), true);
+  assert.equal(openOf({ left: null, right: null }, false), false);
+  assert.equal(openOf({ left: H('other'), right: null }, true), true);
+  assert.equal(openOf({ left: H('point'), right: null }, true), false);
+});
+test('one arm seen well and the other half seen: still walks; one arm alone swung, the other half seen still: never', () => {
+  const half = (t) => { const s = Math.sin(t * Math.PI * 2 * 0.8); return pose({ l: 0.6 * s, r: -0.6 * s, rseen: 0.5 }); };
+  const w = createShoulderWalk(); for (let t = 0; t < 4; t += DT) w.step(DT, every(30, half)(t));
+  assert.equal(w.walking, true, 'half seen');
+  const one = (t) => pose({ l: 0.8 * Math.sin(t * Math.PI * 2 * 0.8), r: 0, rseen: 0.5 });
+  const w2 = createShoulderWalk(); let n = 0; for (let t = 0; t < 5; t += DT) if (w2.step(DT, every(30, one)(t)).stepped) n++;
+  assert.equal(n, 0, 'one arm');
+});

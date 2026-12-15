@@ -52,7 +52,7 @@ import { createLight } from './light.js';
 import { createDiscovery } from './discover.js';
 import { createTrials } from './trials.js';
 import { createSteer, TUNING } from './steer.js';
-import { createShoulderWalk } from './walk.js';
+import { createShoulderWalk, openOf } from './walk.js';
 import { createWave } from './wave.js';
 import { createLevitate, LEVITATE } from './levitate.js';
 import { createLevFx } from './levfx.js';
@@ -214,6 +214,8 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyF' && !e.repeat) { if (e.shiftKey) window.__playLog?.save(); else fpsShown = !fpsShown; }
 });
 let fpsShown = q.has('fps');
+/** (MAGICIAN) a part of each frame timed for the play log: obj[name] wrapped, its ms added to __sect[label] */
+const timed = (obj, name, label) => { const f = obj?.[name]; if (typeof f !== 'function') return; obj[name] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t, s = window.__sect; if (s) { s[label] = (s[label] ?? 0) + d; } const M = window.__sectMax ??= {}; if (d > (M[label] ?? 0)) M[label] = d; } }; };
 {
   const el = document.createElement('div'); el.style.cssText = 'position:fixed;right:2vh;top:6.5vh;z-index:9;padding:0.4vh 1vh;border-radius:0.6vh;background:rgba(8,10,20,0.7);color:#f3e4c0;font:1.4vh monospace;pointer-events:none;display:none';
   document.body.appendChild(el);
@@ -222,10 +224,15 @@ let fpsShown = q.has('fps');
   let n = 0, t0 = performance.now(), worst = 0, last = t0, over = 0, work = 0, r0 = 0, p0 = 0, bat = null;
   navigator.getBattery?.().then((b) => { bat = b; }).catch(() => {});
   const log = [];
+  // (MAGICIAN: where each frame's time goes, by part (timed() below wraps them), and a few more numbers for the real
+  //  play's log: the wheel's angle and turn, the walking's swings and why not, the hands' glitches, the heap)
+  const sect = (window.__sect = {}), sectMax = (window.__sectMax = {});
+  let wheelN = 0, wheelA = 0, wheelTurn = 0, heap0 = performance.memory?.usedJSHeapSize ?? 0, gcs = 0, walk0 = null, glitch0 = 0, pics0 = 0;
+  window.__diagFrame = (wheel, look) => { if (wheel != null) { wheelN++; wheelA += Math.abs(wheel); wheelTurn += Math.abs(look); } };
   window.__playLog = {
     get rows() { return log; },
     save() {
-      const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), build: BUILD, quality: qualityName, screen: [innerWidth, innerHeight, devicePixelRatio], camera: window.__camVideo ? [window.__camVideo.videoWidth, window.__camVideo.videoHeight] : null, cores: navigator.hardwareConcurrency, rows: log }, null, 1)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ at: new Date().toISOString(), build: BUILD, quality: qualityName, screen: [innerWidth, innerHeight, devicePixelRatio], camera: window.__camVideo ? [window.__camVideo.videoWidth, window.__camVideo.videoHeight] : null, cores: navigator.hardwareConcurrency, rows: log, walkCounts: window.__shoulders?.counts ?? null, poses: window.__poses?.stats ?? null }, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'magician-play-log.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       el.style.display = ''; el.textContent = 'saved: magician-play-log.json (Downloads)'; setTimeout(() => { if (!fpsShown) el.style.display = 'none'; }, 2500);
     },
@@ -236,6 +243,13 @@ let fpsShown = q.has('fps');
       const span = t - t0, tr = window.__track ?? {};
       const row = { t: +(t / 1000).toFixed(1), fps: Math.round((n * 1000) / span), worst: Math.round(worst), over33: over, busy: Math.round((work / span) * 100), handHz: +((((tr.results ?? 0) - r0) * 1000) / span).toFixed(1), poseHz: +((((tr.poses ?? 0) - p0) * 1000) / span).toFixed(1), handMs: Math.round(tr.handMs ?? 0), poseMs: Math.round(tr.poseMs ?? 0), late: Math.round(tr.late ?? 0), ratio: +governor.ratio.toFixed(2), battery: bat ? (bat.charging ? 'charging' : 'battery') + ' ' + Math.round(bat.level * 100) + '%' : '?', hands: [Boolean(window.__hands?.frame?.left), Boolean(window.__hands?.frame?.right)], kept: [window.__hands?.frame?.left?.kept ?? '', window.__hands?.frame?.right?.kept ?? ''] };
       r0 = tr.results ?? 0; p0 = tr.poses ?? 0;
+      // per part: ms a frame on average, and the most in one frame
+      row.ms = {}; for (const k in sect) { row.ms[k] = [+(sect[k] / n).toFixed(2), +(sectMax[k] ?? 0).toFixed(1)]; sect[k] = 0; sectMax[k] = 0; }
+      row.wheel = wheelN ? [+(wheelA / wheelN * 57.3).toFixed(1), +(wheelTurn / Math.max(1e-3, span / 1000)).toFixed(2)] : null; wheelN = wheelA = wheelTurn = 0;
+      const wc = window.__shoulders?.counts; if (wc) { const d = {}; for (const k in wc) d[k] = wc[k] - (walk0?.[k] ?? 0); row.walk = d; walk0 = { ...wc }; }
+      const ps = window.__poses?.stats; if (ps) { row.glitch = [ps.glitches - glitch0, ps.pictures - pics0]; glitch0 = ps.glitches; pics0 = ps.pictures; }
+      const hp = performance.memory?.usedJSHeapSize; if (hp != null) { if (hp < heap0 - 2e6) gcs++; row.heapMB = +(hp / 1e6).toFixed(1); row.gc = gcs; gcs = 0; heap0 = hp; }
+      row.open = window.__handsOpen ?? null; row.walking = window.__shoulders?.walking ?? false;
       log.push(row); if (log.length > 60) log.shift();
       if (fpsShown) el.textContent = `${row.fps} fps · worst ${row.worst} ms · ${row.over33} slow · main ${row.busy}% · hands ${row.handHz}/s ${row.handMs} ms · body ${row.poseHz}/s · ${row.ratio}x · ${row.battery} · ${qualityName.toUpperCase()} (Q) · Shift+F saves`;
       n = 0; t0 = t; worst = 0; over = 0; work = 0;
@@ -368,6 +382,7 @@ const steer = createSteer();
 window.__steer = steer;
 // (and walking by the shoulders moved in turn, as the owner asked: walk.js; it took the place of the left hand's pinch)
 const shoulders = createShoulderWalk();
+let handsOpen = false;
 // (MAGICIAN: levitation: both palms up lifts, both pressed down crouches; it took the place of jumping and crouching
 //  from the head and shoulders, which the owner found too hard. Space held floats too, X crouches)
 // (MAGICIAN: Wind's page open, it lifts far higher (WIND_LIFT): the owner's Wind spell. Its own settings over the tuned ones)
@@ -432,7 +447,7 @@ if (q.has('cam') && !capture) {
   const pinch = I('<circle cx="-2" cy="-2" r="3.5"/><path d="M-8 10 L10 -10" stroke="#fff3cf"/>');
   const page = I('<path d="M-9 -6 L0 -4 L9 -6 V6 L0 8 L-9 6 Z M0 -4 V8"/>');
   const sep = ' &middot; ';
-  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'arms swung: walk' + sep + 'palms up: float' + sep + 'palms down: crouch' + sep + (SLASH ? pinch + 'cleave' + sep : '') + page + 'left pinch, dragged: page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
+  window.__camHint = palm + 'both fists, turned: look' + sep + arms + 'open hands, arms swung: walk' + sep + 'palms up: float' + sep + 'palms down: crouch (palms up, raised: stand)' + sep + (SLASH ? pinch + 'cleave' + sep : '') + page + 'left pinch, dragged: page<br>I how to play' + sep + 'T tuning' + sep + 'B calibrate' + sep + 'P pause' + sep + 'H hides this';
   const pz = document.querySelector('#pause em'); if (pz) pz.innerHTML = 'I: how to play &middot; T: tuning &middot; B: calibrate again &middot; [ ]: page &middot; M: sound &middot; Q: quality &middot; F: frame rate';
 }
 addEventListener('keydown', (e) => { if (e.code === 'KeyI' && intro) { if (intro.shown) intro.hide(); else intro.play(); } });
@@ -604,7 +619,7 @@ function tick(dt) {
   kbFloat = kbHeld > 0.35 ? Math.min(LEVITATE.max, kbFloat + 1.4 * dt) : 0;
   inp.float = kbFloat;
   // (MAGICIAN: one gesture for one thing: no page is taken while floating or crouching, no wheel while a hand holds water)
-  if (hands) { hands.noPages = lev.mode !== 'none' || tkBusy(); hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)) || tkBusy(); }
+  if (hands) { hands.noPages = lev.handsBusy || tkBusy(); hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)) || tkBusy(); }
   hands?.apply(inp, dt);
   // (a page being learnt: the gesture is only practised, the view stays on the page)
   if (window.__found?.teaching && hands?.stage !== 'idle') { inp.look.x = 0; inp.look.y = 0; }
@@ -614,12 +629,15 @@ function tick(dt) {
     // (MAGICIAN: a hand busy with a gesture (the Cleave, the wheel, a page, touching a place) does not walk)
     const busy = hands.stage !== 'idle' || hands.palmOn || hands.paging || Boolean(window.__nature?.touchRight);
     // (floating or crouching by the palms, the arms do not walk; walking, or a hand holding water, nothing floats)
-    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.mode === 'float' || lev.mode === 'crouch' || (walker.lean ?? 0) > 0.2 || tkBusy());
+    // (MAGICIAN, from the owner: walking is with the hands open; fists are the wheel and never walk. The hands seen: none
+    //  a fist, one open. None seen (a quick swing blurs them): as they were last seen)
+    handsOpen = window.__handsOpen = openOf(hands.frame, handsOpen);
+    const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.handsBusy || (walker.lean ?? 0) > 0.2 || tkBusy(), handsOpen);
     const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
     const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || leanWant > 0 || (walker.lean ?? 0) > 0.1 || tkBusy(), walker.lift ?? 0);
     walkMeter?.(shoulders);
     if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
-    wheelHud?.(hands.wheel);
+    wheelHud?.(hands.wheel); window.__diagFrame?.(hands.wheel, hands.palmLook);
     tune?.update(dt);
     if (tune?.calibrating) { so.look.x = 0; so.look.y = 0; wo.forward = 0; wo.stepped = false; }
     const byShoulders = wo.forward > 0 && Math.hypot(inp.move.x, inp.move.y) < 0.05;
@@ -669,7 +687,7 @@ function tick(dt) {
     if (rightTouch) t.push({ ...f.right.tip, right: true, hit: hitOf(1) });
     if (f.left && (hands3d || f.left.shape !== 'fist') && !hands.paging) t.push({ ...f.left.tip, hit: hitOf(0) });
     // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
-    const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.mode !== 'none' || hands.palmOn || hands.paging || hands.stage !== 'idle';
+    const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.handsBusy || hands.palmOn || hands.paging || hands.stage !== 'idle';
     // (MAGICIAN: a hand lifted a little, to strike or to take again, does not straighten them up at once: the lean is kept
     //  a moment after the hand goes up, unless something else wants the hands)
     { const w = leanWanted(f, aheadOf(), leanBusy); leanKeep = w > 0 ? 0.8 : leanBusy ? 0 : Math.max(0, leanKeep - dt); leanWant = w > 0 ? w : leanKeep > 0 && (f.left || f.right) ? leanWant : 0; }
@@ -723,7 +741,7 @@ function tick(dt) {
       for (const e of ev) { tkHint.did(e); if (e === 'lift') play.boost?.(0); }
       tkHint.show(open, tk.state === 'held', tk.form === 'sphere');
     }
-    const levOn = lev.mode === 'float' || lev.mode === 'crouch';
+    const levOn = lev.handsBusy;
     // (MAGICIAN: and the fingertips in the world, each touching the water for itself)
     const tipsOf = (k) => (hands3d && handOn[k] ? tipLists[k].map((i, n) => tipPts[k][n].copy(handPts[k][i])) : null);
     wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1), tips: tipsOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0), tips: tipsOf(0) } : null]);
@@ -837,7 +855,7 @@ function tick(dt) {
     const ks = spells.known.filter((i) => !SPELLS[i].sandbox), at = ks.indexOf(spells.selected), f = hands?.frame ?? {};
     const peek = (d) => (ks.length > 1 && at >= 0 ? SPELLS[ks[(at + d + ks.length) % ks.length]] : null);
     // (the left hand seen open and at rest: the book lies by it)
-    const rests = hand3d && handOn[0] && f.left?.shape === 'open' && !hands.paging && !hands.palmOn && lev.mode === 'none' && !(walker.lean > 0.1);
+    const rests = hand3d && handOn[0] && f.left?.shape === 'open' && !hands.paging && !hands.palmOn && !lev.handsBusy && !(walker.lean > 0.1);
     book3d.update({ dt, camera, walker, spell: spells.key ? SPELLS[spells.selected] : null, next: peek(1), prev: peek(-1), n: ks.length, of: play ? 5 : (found?.total ?? 5), curl: hands?.curl ?? 0, leftHand: rests ? bookHand.copy(handPts[0][0]).add(handPts[0][9]).multiplyScalar(0.5) : null });
   }
   world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
@@ -951,6 +969,13 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
 world.warm?.(false);
 book3d?.cool?.(); tkw?.warm?.(false); grow?.vines.warm(false); hand3d?.hide?.(); handWarm = false;
 lap('first frames');
+// (MAGICIAN: the parts of a frame timed for the play log (Shift+F); and the main thread's whole frame)
+if (camPlay) {
+  timed(post, 'render', 'render'); timed(world, 'update', 'world'); timed(walker, 'update', 'walker'); timed(spells, 'update', 'spells');
+  timed(ruin, 'update', 'ruin'); timed(fx, 'update', 'fx'); timed(hands, 'apply', 'hands'); timed(shoulders, 'step', 'walk'); timed(lev, 'step', 'float');
+  timed(wave, 'update', 'pond'); timed(tkw, 'update', 'water'); timed(hand3d, 'update', 'hand3d'); timed(book3d, 'update', 'book');
+  timed(play, 'update', 'play'); timed(nature, 'update', 'nature'); timed(air, 'update', 'air'); timed(blast, 'update', 'blast'); timed(twister, 'update', 'twister');
+}
 
 let last = performance.now();
 function run() {

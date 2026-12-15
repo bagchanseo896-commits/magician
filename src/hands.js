@@ -43,7 +43,10 @@ export const GRAB = { gain: 4.5, sign: -1, glide: 4, up: 0.85, settle: 0.08 };
  *  for more: nothing within dead (rad), then up to rate (rad/s) at range (rad) along a curve (power). smooth: how fast
  *  the wheel's angle follows the hands (1/s; the hands' shake is taken out). sign 1: the right fist lowered turns right.
  *  Either fist opened lets go, and the turn stops at once. */
-export const WHEEL = { up: 0.78, settle: 0.12, dead: 0.07, range: 0.9, rate: 2.2, power: 1.6, smooth: 12, sign: 1 };
+//  (MAGICIAN, from the owner: turned left (the left fist down, the right up, as they are), it turns left. The fists at any
+//  height before the body, not only above the chest (only resting in the lap, below `up`, is nothing); a smaller dead
+//  middle, and the angle followed a little more smoothly, so the turn does not step with the 10-a-second pictures.)
+export const WHEEL = { up: 0.9, settle: 0.12, dead: 0.045, range: 0.9, rate: 2.2, power: 1.6, smooth: 8, sign: 1 };
 /** The wheel's turn (rad/s) for its angle from where it was grabbed (rad). */
 export function wheelRate(angle, W = WHEEL) {
   const a = Math.abs(angle); if (a <= W.dead) return 0;

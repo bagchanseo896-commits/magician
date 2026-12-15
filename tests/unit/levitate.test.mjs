@@ -51,11 +51,21 @@ test('a palm flickering for a frame does not drop it', () => {
   assert.equal(lev.floating, true);
 });
 
-test('both palms down pressed low: crouch; high, or one hand, or up: not; let go when they come up', () => {
+test('both palms down pressed low: crouch; high, or one hand, or up: not; kept until both palms are up and raised', () => {
   const lev = createLevitate();
   assert.equal(run(lev, { left: hand('left', 'down', 0.4), right: hand('right', 'down', 0.4) }, 0.5).crouch, false, 'not low enough');
   assert.equal(run(lev, { left: hand('left', 'down', 0.75), right: hand('right', 'down', 0.75) }, 0.3).crouch, true);
-  assert.equal(run(lev, { left: hand('left', 'down', 0.4), right: hand('right', 'down', 0.4) }, 0.4).crouch, false, 'come up: stands');
+  assert.equal(lev.handsBusy, true, 'pressing');
+  // (from the owner: it stays crouched, the hands raised palms down, put away, or anything else)
+  assert.equal(run(lev, { left: hand('left', 'down', 0.4), right: hand('right', 'down', 0.4) }, 0.6).crouch, true, 'hands up, palms down: still crouched');
+  assert.equal(run(lev, { left: null, right: null }, 2).crouch, true, 'hands gone: still crouched');
+  assert.equal(lev.handsBusy, false, 'the hands are free meanwhile');
+  assert.equal(run(lev, { left: hand('left', 'up', 0.7), right: hand('right', 'up', 0.7) }, 0.5).crouch, true, 'palms up but low: still crouched');
+  const o = run(lev, { left: hand('left', 'up', 0.35), right: hand('right', 'up', 0.35) }, 0.2);
+  assert.equal(o.crouch, false, 'palms up, raised: stands');
+  assert.equal(o.floating, false, 'and only stands');
+  assert.equal(run(lev, { left: hand('left', 'up', 0.35), right: hand('right', 'up', 0.35) }, 0.4).floating, false, 'not floating yet');
+  assert.equal(run(lev, { left: hand('left', 'up', 0.35), right: hand('right', 'up', 0.35) }, 0.6).floating, true, 'held on: floats');
   const pose = []; pose[11] = { x: 0.4, y: 0.3 }; pose[12] = { x: 0.6, y: 0.3 };
   assert.equal(run(createLevitate(), { left: hand('left', 'down', 0.5), right: hand('right', 'down', 0.5), pose }, 0.3).crouch, true, 'below the chest, the body seen');
 });

@@ -2,8 +2,8 @@
 // MAGICIAN: how to play, step by step, the first time calibration ends (kept in this browser) and again with I or from
 // the pause screen. Each step shows a large moving drawing of what to do and a few words, and beside it the player's own
 // hands as the camera sees them; it goes on only when they have done it (a burst of light), so nothing is missed:
-//   1. RAISE BOTH FISTS & STEER both fists up, turned like a steering wheel (the view turned about 45 degrees)
-//   2. SWING YOUR ARMS BIG      both arms swung wide and in turn (3 m walked)
+//   1. BOTH FISTS & STEER        both fists before you (any height), turned like a steering wheel (the view turned about 45 degrees)
+//   2. OPEN HANDS, SWING ARMS   both arms swung wide and in turn, hands open (3 m walked)
 //   3. PINCH, DRAW, RELEASE     the right index up, then pinched, drawn across and let go (a Cleave cut)
 //   4. PINCH & SWEEP THE PAGE   the left pinch (or two fingers) swept sideways (a page turned)
 // It sits at the top of the view, so the world can be seen answering. SKIP (or Esc) ends it.
@@ -14,11 +14,11 @@ const fistHand = `<g ${S}><path d="M-24 -6 Q-26 30 0 36 Q26 30 24 -6 Z"/><path d
 // a pinch: thumb and index meeting in a ring, the other fingers curled
 const pinchHand = `<g ${S}><path d="M-20 12 Q-22 34 0 40 Q22 34 20 12 Z"/><path d="M-6 12 V-22 Q-5 -32 3 -27"/><path d="M-20 16 Q-28 -6 1 -25"/><path d="M4 12 Q12 -2 15 8 M12 13 Q19 4 21 12"/></g><circle cx="2" cy="-26" r="3" fill="#fff3cf"/>`;
 const STEPS = [
-  { words: 'RAISE BOTH FISTS &amp; STEER', sub: 'both fists up, turned like a wheel: a little turns slowly', hand: 'left',
+  { words: 'BOTH FISTS &amp; STEER', sub: 'turn left, it turns left: a little turns slowly', hand: 'left',
     svg: `<svg viewBox="-120 -90 240 180"><g class="mg-drag"><circle cx="0" cy="0" r="62" ${S} opacity="0.45"/>
       <g transform="translate(-62 0) scale(0.7)">${fistHand}</g><g transform="translate(62 0) scale(0.7)">${fistHand}</g></g>
       <path d="M-40 -78 Q0 -94 40 -78 M30 -86 L40 -78 L28 -72" ${S} opacity="0.6"/></svg>` },
-  { words: 'SWING YOUR ARMS BIG', sub: 'both arms, wide and in turn, to walk', hand: 'body',
+  { words: 'OPEN HANDS, SWING ARMS', sub: 'hands open, both arms wide and in turn, to walk', hand: 'body',
     svg: `<svg viewBox="-120 -90 240 180"><g ${S}><circle cx="0" cy="-52" r="15"/><path d="M-34 -24 L34 -24 M-24 -24 L-18 40 M24 -24 L18 40"/>
       <g class="mg-armL"><path d="M-34 -24 L-52 8 L-48 34"/><circle cx="-48" cy="40" r="6"/></g><g class="mg-armR"><path d="M34 -24 L52 8 L48 34"/><circle cx="48" cy="40" r="6"/></g></g>
       <g fill="${G}"><ellipse class="mg-foot1" cx="-70" cy="66" rx="6" ry="10"/><ellipse class="mg-foot2" cx="70" cy="58" rx="6" ry="10"/></g></svg>` },
@@ -32,7 +32,7 @@ const STEPS = [
       <g class="mg-flick" transform="translate(0 40)">${pinchHand}</g></svg>` },
   { words: 'PALMS UP TO FLOAT', sub: 'both hands open, palms to the sky; lift them to rise, lower to come down', hand: 'body',
     svg: `<svg viewBox="-120 -90 240 180"><g class="mg-pop" ${S}><circle cx="0" cy="-40" r="15"/><path d="M-34 -12 L34 -12 M-24 -12 L-20 40 M24 -12 L20 40"/></g><path d="M-60 20 V-40 M-68 -30 L-60 -40 L-52 -30 M60 20 V-40 M52 -30 L60 -40 L68 -30" ${S} opacity="0.6"/></svg>` },
-  { words: 'PALMS DOWN TO CROUCH', sub: 'both palms to the ground, pressed down low; lift them to stand', hand: 'body',
+  { words: 'PALMS DOWN TO CROUCH', sub: 'both palms to the ground, pressed low; it stays until both palms are raised, up', hand: 'body',
     svg: `<svg viewBox="-120 -90 240 180"><g class="mg-duck" ${S}><circle cx="0" cy="-40" r="15"/><path d="M-34 -12 L34 -12 M-24 -12 L-20 40 M24 -12 L20 40"/></g><path d="M-60 -40 V20 M-68 10 L-60 20 L-52 10 M60 -40 V20 M52 10 L60 20 L68 10" ${S} opacity="0.6"/></svg>` },
 ];
 const CSS = `#mg-intro { position: fixed; left: 50%; top: 3vh; transform: translateX(-50%); z-index: 9; display: flex; align-items: center; gap: 2.4vh; padding: 1.6vh 2.4vh; border-radius: 1.6vh;

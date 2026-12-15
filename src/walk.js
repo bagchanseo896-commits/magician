@@ -17,12 +17,14 @@
 // and a guessed arm swinging by itself walked the player). Two big swings over in turn start it (three when the
 // pictures come slowly, under 10 a second); it keeps on while the arms are swinging and stops about a third of a second
 // after they go still (by how fast they move, not a timer); its speed follows the smoothed rhythm, not each step. While a hand is busy with a gesture
-// (`busy` in step()) nothing counts.
+// (`busy` in step()) nothing counts. (From the owner: only with the hands open, fingers out (`open` in step()); fists
+// never walk: they are the wheel. One arm seen well and the other half seen (MediaPipe less sure of it) is enough.)
 export const WALK = {
-  big: 0.55,        // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
+  big: 0.5,         // how far (a part of the shoulders' width) the arms' difference must swing past its rest to be a step
   each: 0.5,        // and each arm on its own must have moved this part of that, the other way to the other arm, since the last
   start: 2,         // swings over in turn, each a step, to start walking (one more when the pictures come slowly)
-  sure: 0.7,        // how sure MediaPipe must be of each wrist and elbow
+  sure: 0.7,        // how sure MediaPipe must be of each wrist and elbow (of one arm at least)
+  half: 0.4,        // and of the other's wrist, if the first is seen so well
   edge: 0.92,       // a wrist lower than this (a part of the picture's height), or at its sides, is not counted
   slow: 1.6,        // s: the slow part (how they sit) that is taken away, so only the swinging is left
   within: 1.0,      // s: two steps this close together and they are walking
@@ -36,6 +38,15 @@ export const WALK = {
   pace: 1.6, top: 1.6,  // (kept for the tuning panel)
   swing: 0.035,     // (the shoulders' swing for the tuning panel's meter; they no longer walk)
 };
+
+/** (MAGICIAN) whether the hands say walk: of the hands seen ({ left, right }, each with its shape), none a fist and one
+ *  open; none seen, or only half-made shapes: as before (was). */
+export function openOf(frame, was = false) {
+  const hs = [frame?.left, frame?.right].filter((h) => h?.shape);
+  if (hs.some((h) => h.shape === 'fist')) return false;
+  if (hs.some((h) => h.shape === 'open')) return true;
+  return hs.length && hs.every((h) => h.shape === 'point' || h.shape === 'pinch') ? false : was;
+}
 
 /** The shoulders' swing in a pose: how much higher (and nearer) the left is than the right, as a part of their width. */
 export function swingOf(pose) {
@@ -67,7 +78,10 @@ export function armsOf(pose) {
   const ls = pose[11], rs = pose[12], w = Math.hypot(ls.x - rs.x, ls.y - rs.y) || 1e-3;
   // (the wrist only, and only with its elbow seen too: an arm half seen, or out at the edge, is not read at all)
   const one = (wr, el, sh) => (seen(wr) && seen(el) && wr.y < WALK.edge && wr.x > 0.02 && wr.x < 0.98 ? (sh.y - wr.y) - 0.6 * ((wr.z ?? 0) - (sh.z ?? 0)) : null);
-  const L = one(pose[15], pose[13], ls), R = one(pose[16], pose[14], rs);
+  let L = one(pose[15], pose[13], ls), R = one(pose[16], pose[14], rs);
+  // (one arm seen well: the other's wrist, if seen at all and not at the edge, is enough)
+  const half = (wr, sh) => (wr && (wr.v == null || wr.v > WALK.half) && wr.y < WALK.edge && wr.x > 0.02 && wr.x < 0.98 ? (sh.y - wr.y) - 0.6 * ((wr.z ?? 0) - (sh.z ?? 0)) : null);
+  if (L != null && R == null) R = half(pose[16], rs); else if (R != null && L == null) L = half(pose[15], ls);
   return L == null || R == null ? null : { L: L / w, R: R / w };
 }
 
@@ -81,7 +95,11 @@ export function headOfPose(pose) {
 
 export function createShoulderWalk(T = WALK) {
   let shBase = null, base = null, prevD = null, spd = 0, stillT = 0, side = 0, at = null, lastStep = -9, t = 0, speed = 0, steps = 0, rate = 0, walking = false;
-  let seenPose = null, lastPoseT = -1, poseGap = 0.1, streak = 0, intent = 0, owed = 0, lostT = 0;
+  let seenPose = null, lastPoseT = -1, poseGap = 0.1, streak = 0, intent = 0, owed = 0, lostT = 0, peak = 0;
+  // (MAGICIAN: what each swing came to, for the play log: a step, or why not. counts: step, busy (a hand busy), closed
+  //  (fists, not open hands), each (the arms not each their own way), small (a swing that came near but not past), lost
+  //  (an arm not seen, at the picture's edge or unsure))
+  const counts = { step: 0, busy: 0, closed: 0, each: 0, small: 0, lost: 0 };
   const api = {
     /** how fast they walk now, as forward (m/s over WALK.body) */
     get speed() { return speed; },
@@ -95,10 +113,11 @@ export function createShoulderWalk(T = WALK) {
     /** 0..1: how near the arms' swing is to a step (the meter on screen); and the swings in turn counted so far */
     get intent() { return intent; },
     get streak() { return streak; },
+    get counts() { return counts; },
     /** One frame: the pose (or null), and whether a hand is busy with a gesture. Gives back how far forward to go
      *  (0..top) and whether a step fell this frame. The same pose given again (the body is found less often than the
      *  game draws) is read once. */
-    step(dt, pose, busy = false) {
+    step(dt, pose, busy = false, open = true) {
       t += dt;
       let stepped = false;
       const fresh = pose !== seenPose; seenPose = pose;
@@ -108,7 +127,7 @@ export function createShoulderWalk(T = WALK) {
         const sw = swingOf(pose); if (sw != null) shBase = shBase == null ? sw : shBase + (sw - shBase) * Math.min(1, poseGap / T.slow);
       }
       // (an arm lost for a moment, as at the bottom of a big swing, is waited for; lost for longer, all starts again)
-      if (a) lostT = 0; else if (fresh) lostT += Math.max(dt, poseGap);
+      if (a) lostT = 0; else if (fresh) { if (lostT === 0 && pose) counts.lost++; lostT += Math.max(dt, poseGap); }
       if (lostT > 0.6) { streak = 0; intent = 0; prevD = null; side = 0; at = null; }
       if (busy) { streak = 0; }
       if (a) {
@@ -119,11 +138,16 @@ export function createShoulderWalk(T = WALK) {
         prevD = d;
         const off = d - base, now = off > T.big ? 1 : off < -T.big ? -1 : 0;
         intent = Math.min(1, Math.abs(off) / T.big);
+        // (a swing that came more than half way and went back without passing: too small)
+        if (Math.abs(off) > peak) peak = Math.abs(off);
+        if (!now && peak > T.big * 0.6 && Math.abs(off) < T.big * 0.2) { if (peak < T.big) counts.small++; peak = 0; }
         if (now && now !== side) {
           // a swing over: a step only if each arm on its own went its own good way, opposite ways, since the last
           // swing over (one arm raised while the other stays is never one)
           const ok = at && Math.sign(a.L - at.L) !== Math.sign(a.R - at.R) && Math.min(Math.abs(a.L - at.L), Math.abs(a.R - at.R)) > T.big * T.each;
-          if (ok && !busy) {
+          peak = 0;
+          if (ok && !busy && open) counts.step++; else counts[busy ? 'busy' : !open && ok ? 'closed' : 'each']++;
+          if (ok && !busy && open) {
             const g = t - lastStep;
             streak = g < T.within ? streak + 1 : 1;
             lastStep = t; steps++; stepped = true;
@@ -137,7 +161,7 @@ export function createShoulderWalk(T = WALK) {
       // (keeps on while the arms swing; stops about a third of a second after they go still, or are lost)
       if (lostT > 0.6) spd = 0;
       if (fresh) stillT = spd < T.still ? stillT + Math.max(dt, poseGap) : 0;
-      if (walking && ((t - lastStep > T.hold && stillT > T.stillFor) || t - lastStep > 1.2 || busy)) { walking = false; rate = 0; streak = 0; }
+      if (walking && ((t - lastStep > T.hold && stillT > T.stillFor) || t - lastStep > 1.2 || busy || !open)) { walking = false; rate = 0; streak = 0; }
       if (t - lastStep > T.within && !walking) streak = 0;
       // (the ground owed is walked at the rhythm's pace, and when it is walked they stand: no coasting on)
       if (!walking) owed = Math.min(owed, 0);
