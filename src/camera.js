@@ -8,6 +8,7 @@ import { createKeeper } from './keep.js';
 import { createSides } from './sides.js';
 import { handSmoother } from './filter.js';
 import { shapeOf } from './hands.js';
+import { createHandPoses } from './handpose.js';
 import { headOfPose } from './walk.js';
 
 /** The hand landmarker alone, no camera (?modelcheck uses it to see the files load). */
@@ -73,6 +74,13 @@ export function seenOf(list, sides = []) {
 export const SIDER = createSides();
 /** The hands of one picture ({ left, right }): its hands (21 raw points each), MediaPipe's names, the body seen with them. */
 export function handsOf(list, sides = [], pose = null, now = performance.now() / 1000) { return SIDER.step(seenOf(list, sides), pose, now); }
+/** MAGICIAN: each hand's shape made sound, picture by picture (handpose.js): a wrong picture's points do not make the
+ *  hand jump, and the shape read (fist, open, point) is the cleaned one. ?rawpose: as the tracking gives them. */
+export const POSES = createHandPoses();
+if (globalThis.window) window.__poses = POSES;   // (its counts, for the checks and the play log)
+const RAWPOSE = new URLSearchParams(globalThis.location?.search ?? '').has('rawpose');
+const ixOf = () => { const v = globalThis.window?.__camVideo; return v?.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 4 / 3; };
+export const cleanHands = (hands, now) => (RAWPOSE ? hands : POSES.step(hands, now, ixOf()));
 
 /** MAGICIAN: the hands as the game reads them each frame, smoothed and carried on between pictures (filter.js): the
  *  points from the picture taken at `stamp` (ms), read at `now` (ms). Each side keeps its own filter, started afresh
@@ -131,7 +139,7 @@ export async function webcamSource() {
     const d = e.data; if (d.error) { console.warn('tracking:', d.error); return; }
     stamp = d.t ?? performance.now();
     // (MAGICIAN: a hand the picture missed (quick, blurred, a little out of it) kept through it: keep.js)
-    { const h = handsOf(d.hands ?? [], d.sides ?? [], pose, stamp / 1000); hands = noKeep ? h : keeper.step(h, pose, stamp / 1000); }
+    { const h = handsOf(d.hands ?? [], d.sides ?? [], pose, stamp / 1000); hands = cleanHands(noKeep ? h : keeper.step(h, pose, stamp / 1000), stamp / 1000); }
     // (how old a picture's hands are when they come back: taken, sent, found)
     if (d.light != null) track.light = d.light; ease('late', performance.now() - stamp); ease('handMs', d.ms ?? 0); track.ms = track.handMs; track.results++;
   };
@@ -185,7 +193,7 @@ export async function webcamSourceMain() {
         // (the face every other picture: the head turns slowly next to the hands)
         odd = !odd;
         if (body && odd) { const pr = body.detectForVideo(video, now + 0.5); const b = pr.landmarks?.[0]; pose = b ? b.map((p) => ({ x: 1 - p.x, y: p.y, z: p.z, v: p.visibility ?? 1 })) : null; head = headOfPose(pose); }
-        hands = handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]), pose, now / 1000);
+        hands = cleanHands(handsOf((res.landmarks ?? []).map((pts) => pts.map((p) => [p.x, p.y, p.z ?? 0])), (res.handednesses ?? res.handedness ?? []).map((k) => [k?.[0]?.categoryName ?? '', k?.[0]?.score ?? 0]), pose, now / 1000), now / 1000);
       }
       hands.head = head; hands.pose = pose;
       return hands;
