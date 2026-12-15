@@ -158,12 +158,25 @@ battery?.addEventListener?.('chargingchange', () => {
   const to = QUALITY[onBattery() ? 'battery' : (QUALITY[qualityName] && qualityName !== 'battery' ? qualityName : 'low')];
   governor.cap = to.cap ?? 0; governor.min = to.min; governor.max = to.max; governor.ratio = to.ratio; renderer.setPixelRatio(to.ratio);
   governor.grass = to.grass; governor.thin?.(); for (const fit of fitting) fit();
-  window.__lowPower = to === QUALITY.battery; badge.style.display = window.__lowPower ? '' : 'none';
+  window.__lowPower = to === QUALITY.battery; badge.style.display = window.__lowPower || capped.on ? '' : 'none';
 });
 window.__governor = governor;
 if (q.has('probe')) window.__renderer = renderer;   // (?probe: the renderer, for the checks in tools/)
+// (MAGICIAN, from the owner: it stuttered. On the owner's laptop on the battery, with Windows' battery saver on, the
+//  browser gives the page a frame only every 33 ms, whatever the game does (an empty page too): nothing in the game can
+//  make that smoother. So when nearly every frame comes at 33 ms, they are told why, and what to do: plug in.)
+const capped = { n: 0, at30: 0, on: false };
+function watchCap(dt) {
+  capped.n++; if (dt > 0.031 && dt < 0.0355) capped.at30++;
+  if (capped.n < 90) return;
+  const on = capped.at30 / capped.n > 0.85; capped.n = 0; capped.at30 = 0;
+  if (on === capped.on) return; capped.on = on; window.__capped30 = on;
+  badge.textContent = on ? '30 FPS LIMIT: BATTERY SAVER · PLUG IN TO SMOOTH IT' : 'BATTERY MODE · PLUG IN FOR FULL DETAIL';
+  badge.style.display = on || window.__lowPower ? '' : 'none';
+}
 function govern(dt) {
   if (capture || dt <= 0 || dt > 0.5) return;
+  if (camPlay) watchCap(dt);
   governor.age = (governor.age ?? 0) + dt; if (governor.age < 3) return;
   governor.fps += (1 / dt - governor.fps) * Math.min(1, dt * 2);
   const aim = governor.cap || 60;
