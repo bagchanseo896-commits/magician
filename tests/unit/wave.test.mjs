@@ -2,7 +2,7 @@
 // scoops, moved along drags; held water is squeezed by a fist, thrown by a quick hand, poured by a hand turned.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { classify } = await import('../../src/wave.js');
+const { classify, WAVE } = await import('../../src/wave.js');
 
 const s = (o) => ({ on: true, was: true, shape: 'open', vy: 0, speed: 0, held: 0, fast: 0, ...o });
 
@@ -14,8 +14,9 @@ test('slap: an open hand coming down fast onto the water (only as it arrives)', 
 });
 
 test('scoop: an open hand on the water lifted quickly; drag: moved along it', () => {
-  assert.equal(classify(s({ vy: -1.2 })), 'scoop');
-  assert.equal(classify(s({ vy: -1.2, shape: 'fist' })), '', 'a fist takes up nothing');
+  assert.equal(classify(s({ vy: -1.2 })), '', 'off: one gesture, one thing (the Water spell carries water)');
+  assert.equal(classify(s({ vy: -1.2 }), { ...WAVE, scoop: true }), 'scoop');
+  assert.equal(classify(s({ vy: -1.2, shape: 'fist' }), { ...WAVE, scoop: true }), '', 'a fist takes up nothing');
   assert.equal(classify(s({ speed: 1 })), 'drag');
   assert.equal(classify(s({ speed: 0.1 })), '');
   assert.equal(classify(s({ on: false, speed: 1, vy: -2 })), '', 'not on the water: nothing');

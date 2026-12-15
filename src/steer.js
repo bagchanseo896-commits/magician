@@ -9,7 +9,7 @@
 //         it does not drift by itself. The head's angle is smoothed, more when it is still, less when it moves.
 //   Left hand: where its index finger is on the view is a place on the ground, shown by a soft ring. A pinch (thumb
 //         and index tips together) sets off there, walking by itself; another pinch elsewhere goes there instead; a
-//         fist stops. Opened, the hand is free (the palm swept turns the book's page, hands.js).
+//         fist stops. (MAGICIAN: off: the left hand's pinch turns the book's page, pageflip.js)
 // Pure: nothing here reads the page or the camera, so it can be tested with made-up points (tests/unit/steer.test.mjs).
 
 /** Head angles from MediaPipe's 478 face points (mirrored as seen, 0..1): yaw (+ = turned to their right), pitch (+ = up). */

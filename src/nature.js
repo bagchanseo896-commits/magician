@@ -92,12 +92,13 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
         p.sprout.visible = false; p.way = 'hand'; p.watered = false; p.planted = false;
         const earth = new THREE.Mesh(new THREE.CircleGeometry(0.42, 18).rotateX(-Math.PI / 2), lambert('#5a3d26', 0.2)); earth.position.y = 0.025; p.root.add(earth);
         p.bush = new THREE.Group(); p.bush.position.set(1.35, 0, 0.9); p.root.add(p.bush);
-        // (MAGICIAN, from the owner: a tree's fruit: a small fruit tree, its fruit hanging low enough to reach)
+        // (MAGICIAN, from the owner: a tree's fruit: a small fruit tree, its fruit hanging low enough to reach, stood: at
+        //  the height of a hand held out, since nothing leans the view for a hand held low any more)
         const leafy = lambert('#3f7a2a', 0.35), bark = lambert('#6b4a30', 0.3);
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 1.7, 7), bark); trunk.position.y = 0.85; p.bush.add(trunk);
         for (const [x, y, z, r] of [[0, 1.75, 0, 0.62], [0.42, 1.55, 0.12, 0.45], [-0.4, 1.6, -0.08, 0.46], [0.05, 2.05, -0.12, 0.42], [0.1, 1.45, 0.35, 0.36]]) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), leafy); m.position.set(x, y, z); p.bush.add(m); }
         const red = new THREE.MeshLambertMaterial({ color: '#d8302a', emissive: '#d8302a', emissiveIntensity: 0.55 });
-        p.fruits = [[-0.32, 1.2, 0.38], [0.35, 1.15, 0.42], [0.05, 1.25, 0.55], [0.5, 1.3, -0.2]].map((at) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), red); m.position.fromArray(at); p.bush.add(m); return { m, home: new THREE.Vector3().fromArray(at), state: 'on', hand: -1, sq: 0, back: 0, vy: 0 }; });
+        p.fruits = [[-0.55, 1.95, 0.45], [0.6, 1.9, 0.4], [0.1, 1.85, 0.7], [0.7, 2.0, -0.1]].map((at) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), red); m.position.fromArray(at); p.bush.add(m); return { m, home: new THREE.Vector3().fromArray(at), state: 'on', hand: -1, sq: 0, back: 0, vy: 0 }; });
         p.seed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6).scale(0.8, 0.6, 1.2), lambert('#7a5530', 0.4)); p.seed.visible = false; scene.add(p.seed);
         p.seedState = 'none'; p.seedHand = -1;
       }
@@ -127,6 +128,8 @@ export function createNature({ scene, world, camera, fx, spells, onRealize, soun
     water(x, z) { for (const p of places) if (p.way === 'hand' && p.planted && !p.watered && Math.hypot(x - p.x, z - p.z) < FRUIT.wet) { p.watered = true; p.play = Math.max(p.play, 0.02); sound?.cue?.('catch'); for (let i = 0; i < 30; i++) fx.spawn({ kind: 3, x: p.x + rnd(0.3), y: p.root.position.y + 0.1, z: p.z + rnd(0.3), vy: 0.6 + Math.random(), life: 0.9, size: [0.1, 0.03], colour: [0.6, 1, 0.4] }); } },
     /** MAGICIAN: the fruit place, for checks */
     get fruitPlace() { return places.find((p) => p.way === 'hand') ?? null; },
+    /** MAGICIAN: a fruit or the seed held in a hand (the wheel is not taken meanwhile: one fist, one thing) */
+    get holding() { return places.some((p) => p.seedState === 'held' || p.fruits?.some((f) => f.state === 'held')); },
     /** MAGICIAN: the wind has caught a fall from the ledge and set them down: Wind is known (its light gathers) */
     fell() { const p = places.find((q) => q.key === 'wind'); if (p && p.phase === 'play' && !spells.known.includes(p.i)) { p.phase = 'rising'; p.t = 0; for (const c of p.clocks) c.full = 0; } },
     onPlace() { const g = groundAt(0.5, 0.5); return Boolean(g && places.some((p) => p.phase === 'play' && Math.hypot(g.x - p.x, g.z - p.z) < p.r + NATURE.slack)); },

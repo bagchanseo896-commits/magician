@@ -31,7 +31,7 @@ Without `cam` it plays with the keyboard and mouse.
 | Both hands open, palms up to the sky, at one height, held a moment; then raised or lowered | Levitate: up as far as the hands are raised (up to 3.5 m), down as they are lowered; palms turned or hands down: you sink softly and land. (Space held.) | Open hands to the camera; a hand on the water (it does not take then); walking |
 | (Wind's page open) the same, palms up and raised | Levitate up to 12 m; palms turned or hands down up there, glide down and forward. | |
 | Both palms down to the ground, pressed down low (below the chest), held | Crouch: the eye comes down, half pace. It stays crouched, the hands free (to walk, touch, take a page), until both palms are turned up and raised above the chest: that stands you up; held up longer, you float. (X.) | Hands resting low but not turned down |
-| Left thumb and index pinched, dragged sideways, let go | The spellbook's page curls after the hand; let go past 30% of the way (or 15%, flicked) and it turns, short of that it falls back. ([ and ].) | An open palm swept across (never turns a page); floating or crouching (no page is taken then); a fist |
+| Left thumb and index pinched, dragged sideways, let go | The spellbook's page curls after the hand; let go past 30% of the way and it turns, short of that it falls back. ([ and ].) | An open palm swept across (never turns a page); floating or crouching (no page is taken then); a fist |
 | Your hands are in the world, at arm's length, where the camera sees them; reached out, further. A hand touches only what it is in: a trunk or leaves an arm away, the grass, the water. At the water's edge (or a place to play with), lower an open hand: you kneel and lean over, and the hand goes in | Leaves shake, grass parts, the water rings round every finger in it. (`?nohands3d`: the old way, a fingertip pointed far off.) | A right index pointing (a spell's start: it touches nothing); walking, floating, the wheel, a page |
 | A hand in the pond: slapped down, moved along, lifted quickly, then turned, closed or thrown | Waves from each fingertip (rings where it stands, a wake behind it); a finger dipped in splashes and bubbles by how fast; the hand under the water looks bluer, light wavering on it; taken out, drops fall from the fingertips for a few seconds and the skin stays wet a while. Waves; a slap splashes, a hand moved leaves a wake, a hand lifted holds water that drips; turned it pours, closed it squirts, thrown it flies. Counts toward learning Water. | Floating (hands are not in the water then); turning a page with the left hand |
 | Right index pointing, the spell's page open | Cast the spell on the open page (only that one); open the hand to throw. | |
@@ -81,7 +81,7 @@ big arm swing and how long walking keeps on, the wheel's fastest turn, its angle
 the console (F12) logs how often your hands and body were seen, steps and pinches.
 
 The first time calibration ends, four wordless cards show the controls with drawn hands (palm turn, arm and
-shoulder walking, the pinch Cleave, the pinch-flick page). A click or key skips them; I shows them again.
+shoulder walking, the pinch Cleave, the pinch-drag page). A click or key skips them; I shows them again.
 
 ### How it runs (webcam)
 

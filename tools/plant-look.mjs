@@ -26,7 +26,7 @@ try {
     window.__hands.use({ name: 'mediapipe', read() { return { left: null, right: window.__g, pose: null }; } });
     const P = window.__nature.fruitPlace; window.__P = P;
     // (stood north of the earth, facing it and the stream beyond)
-    const B = P.bush.getWorldPosition(P.bush.position.clone()); window.lab.teleport(B.x, B.z + 0.8, B.x, B.z - 6);
+    const B = P.bush.getWorldPosition(P.bush.position.clone()); window.lab.teleport(B.x, B.z + 1.1, B.x, B.z - 6);
   });
   await p.waitForTimeout(3500);
   const set = (shape, x, y, face) => p.evaluate(([s, x, y, f]) => { window.__g = window.__mk(s, x, y, f); }, [shape, x, y, face]);
@@ -45,9 +45,10 @@ try {
   await p.screenshot({ path: 'shots/plant/2-squeezed.jpg', quality: 86 });
   // (walked over to the earth, the seed held)
   await p.evaluate(() => { const P = window.__P; window.lab.teleport(P.x, P.z + 0.95, P.x, P.z - 6); }); await p.waitForTimeout(1200);
+  await p.keyboard.down('KeyX'); await p.waitForTimeout(800);   // (crouched to reach the earth: no leaning for a hand held low)
   const ea = await find('earth', 'fist'); console.log('the earth is under', JSON.stringify(ea));
   await set('fist', ea.x, ea.y); await p.waitForTimeout(600); await set('open', ea.x, ea.y); await p.waitForTimeout(900);
-  console.log('let go over the earth', JSON.stringify(await st()));
+  console.log('let go over the earth', JSON.stringify(await st())); await p.keyboard.up('KeyX'); await p.waitForTimeout(600);
   // (Water known and its page open; gathered (by the stream: drawn up out of it), held over the seed, let fall)
   await p.evaluate(() => window.__spells.learn(window.__SPELLS.findIndex((s) => s.key === 'water'))); await p.waitForTimeout(300);
   console.log('page', await p.evaluate(() => window.__spells.key));

@@ -1,6 +1,6 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // The HUD of web-magic, kept quiet: a small open spellbook low on the left (by the left hand), its one page the
-// Cleave; the page turns when the left hand pinches and flicks; a thin ring by the right hand while the brush is out, filling as
+// Cleave; the page turns when the left hand pinches and drags; a thin ring by the right hand while the brush is out, filling as
 // the line is drawn; and, while the left index points, a faint mark of the way being walked. One palette: ivory and a
 // muted gold on near-black, no words but the spell's name.
 import { EMBLEMS } from './hud.js';

@@ -5,10 +5,9 @@
 // by them. Where the hand meets the water it answers to what the hand does:
 //   slap      an open hand coming down fast onto it: a big splash, drops thrown up, a smack
 //   drag      a hand moved along it: a wake behind it, a swish as loud as it is quick
-//   scoop     an open hand on it lifted quickly: water is taken up and held in the hand (a ball of it), and drips
-//   pour      held, the hand turned (no longer open): it runs out in a stream, splashing where it lands
-//   squeeze   held, the hand closed into a fist: it squirts out between the fingers
-//   fling     held, the hand thrown quickly: the drops fly the way it went
+//   (MAGICIAN, from the owner: one gesture, one thing. Water is carried by the Water spell (tk.js) alone, so the pond's
+//   own scoop, and the pour, squeeze and fling of the water so held, are off (WAVE.scoop): a hand in the water makes
+//   waves, slaps and wakes, as a real hand does, and takes none up)
 // Nothing is made each frame: the drops are the game's own pooled particles (fx), the field is two render targets.
 // classify() is pure: tested (tests/unit/wave.test.mjs).
 import * as THREE from 'three';
@@ -24,6 +23,7 @@ export const WAVE = {
   drag: 0.35,        // m/s along the water for a wake
   fling: 2.2,        // view widths a second for a throw
   leak: 0.12,        // of the held water lost each second through the fingers
+  scoop: false,      // an open hand lifted quickly takes water up (off: the Water spell carries water)
 };
 
 /** What the hand does to the water this frame. s: { on (touching water), was (touching last frame), shape, vy (view
@@ -37,7 +37,7 @@ export function classify(s, T = WAVE) {
     return '';
   }
   if (s.on && !s.was && s.shape === 'open' && s.vy > T.slap) return 'slap';
-  if (s.on && s.shape === 'open' && s.vy < -T.lift) return 'scoop';
+  if (T.scoop && s.on && s.shape === 'open' && s.vy < -T.lift) return 'scoop';
   if (s.on && s.speed > T.drag) return 'drag';
   return '';
 }

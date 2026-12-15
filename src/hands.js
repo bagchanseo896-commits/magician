@@ -6,10 +6,8 @@ import { createPageFlip } from './pageflip.js';
 //               thumb and index pinched, moved -> the line is drawn along the pinch
 //               the pinch let go            -> the cut
 //               a fist (before the pinch)   -> put away, nothing comes of it
-//   left hand:  the index pointing at the ground, pinched -> walk there (steer.js); a fist stops
-//               thumb and index pinched, flicked sideways -> the book's page turns (MAGICIAN)
-//               (or index and middle up, swept sideways)
-//               a fist held up and moved sideways -> grabs the world and drags the view round (MAGICIAN)
+//   left hand:  thumb and index pinched, dragged sideways, let go -> the book's page turns (MAGICIAN, pageflip.js)
+//   both fists held up, turned as a steering wheel -> the view turns (MAGICIAN; the only thing that turns it)
 // The hands come from a source that can be swapped: `demo` (a script, no camera) or `mediapipe` (the webcam, through
 // MediaPipe's hand landmarker in the browser; see camera.js). Each frame a source gives
 //   { left: hand | null, right: hand | null }, hand = { shape, palm: {x, y}, tip: {x, y} } in 0..1 of the view

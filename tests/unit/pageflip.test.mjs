@@ -32,12 +32,12 @@ test('nothing while busy (the wheel, floating); a fist is no pinch; an OK sign i
   assert.equal(FLIP.turn, 0.3);
 });
 
-test('(from the owner: the pages turned badly) a pinch opening for a picture as the hand moves does not let go; a flick turns from less of the way', () => {
+test('(from the owner: the pages turned badly) a pinch opening for a picture as the hand moves does not let go; short of the way, quick or slow, it falls back', () => {
   // dragged, the pinch read open for one picture half way (blur), then on: it still turns
   const d = drag(0.6, -0.12, 12); d.splice(10, 1, L(0.56, 0.8));
   assert.equal(run(createPageFlip(), [...d, ...release(0.47)]).f, 1, 'kept through a picture open');
-  // flicked: a fifth of the way, quickly, let go while moving
-  assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 3), ...release(0.53)]).f, 1, 'a quick flick');
+  // flicked: a fifth of the way, quickly, let go while moving: no turn (one gesture, one way)
+  assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 3), ...release(0.53)]).f, 0, 'a quick flick');
   // the same distance slowly, let go still: falls back
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 30), ...Array(6).fill(L(0.54, 0.1)), ...release(0.54)]).f, 0, 'slow, short: falls back');
 });

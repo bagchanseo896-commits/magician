@@ -49,15 +49,15 @@ try {
   console.log('dry place', dry);
   await run(dry, 'dry');
   await run(pond, 'pond');
-  // and the pond touched with no spell: an open hand low, leaning to it, in, moved through it, taken out
+  // and the pond touched with no spell: crouched (X; one gesture, one thing: no leaning for a hand held low), leaning to it, an open hand in, moved through it, taken out
   await p.evaluate((w) => { window.lab.teleport(w[0], w[1] + 1.2, w[2], w[3]); }, pond); await p.waitForTimeout(2000);
-  for (let i = 0; i < 70; i++) { await set('open', 0.55, 0.95, 0.1); await p.waitForTimeout(40); }
+  await p.keyboard.down('KeyX'); for (let i = 0; i < 70; i++) { await set('open', 0.55, 0.95, 0.1); await p.waitForTimeout(40); }
   const tipsIn = () => p.evaluate(() => { const r = window.__reach, w = r.world; return r.on[1] ? [4, 8, 12, 16, 20].filter((i) => r.pts[1][i].y < w.water).length : -1; });
   console.log('touch: tip', await p.evaluate(() => { const r = window.__reach, w = r.world, q = r.pts[1][8]; return [q.x, q.y, q.z, w.water, w.ground(q.x, q.z), r.eye.y].map((v) => +v.toFixed(2)); }));
   console.log('touch: lean', await p.evaluate(() => window.__reach.lean.toFixed(2)), 'tips in the water', await tipsIn(), 'wet', JSON.stringify(await p.evaluate(() => window.__wave?.wet?.map((x) => +x.toFixed(2)))));
   await shot('touch-1-in');
   for (let i = 0; i < 30; i++) { await set('open', 0.45 + 0.25 * (i / 30), 0.95, 0.1); await p.waitForTimeout(30); }
-  await shot('touch-2-moved');
+  await shot('touch-2-moved'); await p.keyboard.up('KeyX'); await p.waitForTimeout(800);
   for (let i = 0; i < 12; i++) { await set('open', 0.6, 0.95 - i * 0.03, 0.1); await p.waitForTimeout(40); }
   await p.waitForTimeout(300); console.log('touch: out, tips in the water', await tipsIn(), 'wet', JSON.stringify(await p.evaluate(() => window.__wave?.wet?.map((x) => +x.toFixed(2)))));
   await shot('touch-3-out');

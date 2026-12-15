@@ -41,7 +41,7 @@ import { createCleave } from './cleave.js';
 import { createGiant } from './giant.js';
 import { createHands, demoSource } from './hands.js';
 import { createBook } from './book.js';
-import { REACH, handInWorld, contactOf, leanWanted } from './reach.js';
+import { REACH, handInWorld, contactOf } from './reach.js';
 import { createHand3D } from './hand3d.js';
 import { createBook3D } from './book3d.js';
 import { createTK } from './tk.js';
@@ -633,7 +633,7 @@ function tick(dt) {
   kbFloat = kbHeld > 0.35 ? Math.min(LEVITATE.max, kbFloat + 1.4 * dt) : 0;
   inp.float = kbFloat;
   // (MAGICIAN: one gesture for one thing: no page is taken while floating or crouching, no wheel while a hand holds water)
-  if (hands) { hands.noPages = lev.handsBusy || tkBusy(); hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)) || tkBusy(); }
+  if (hands) { hands.noPages = lev.handsBusy || tkBusy(); hands.noWheel = Boolean(wave?.held?.some((k) => k > 0.05)) || tkBusy() || Boolean(nature?.holding); }
   hands?.apply(inp, dt);
   // (a page being learnt: the gesture is only practised, the view stays on the page)
   if (window.__found?.teaching && hands?.stage !== 'idle') { inp.look.x = 0; inp.look.y = 0; }
@@ -648,7 +648,7 @@ function tick(dt) {
     handsOpen = window.__handsOpen = openOf(hands.frame, handsOpen);
     const wo = shoulders.step(dt, hands.frame.pose ?? null, busy || lev.handsBusy || (walker.lean ?? 0) > 0.2 || tkBusy(), handsOpen);
     const walking = wo.forward > 0 || (shoulders.streak ?? 0) > 0;
-    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || leanWant > 0 || (walker.lean ?? 0) > 0.1 || tkBusy(), walker.lift ?? 0);
+    const lo = lev.step(dt, hands.frame, busy || walking || Boolean(wave?.held?.some((k) => k > 0.05)) || Boolean(wave?.on?.some(Boolean)) || tkBusy(), walker.lift ?? 0);
     walkMeter?.(shoulders);
     if (!tune?.calibrating) { if (lo.crouch) inp.crouch = true; inp.float = Math.max(inp.float ?? 0, lo.target); }
     wheelHud?.(hands.wheel); window.__diagFrame?.(hands.wheel, hands.palmLook);
@@ -702,11 +702,10 @@ function tick(dt) {
     if (rightTouch) t.push({ ...f.right.tip, right: true, hit: hitOf(1) });
     const leftTouch = Boolean(f.left && (hands3d || (f.left.shape !== 'fist' && !hands.paging)));
     if (leftTouch) t.push({ ...f.left.tip, hit: hitOf(0) });
-    // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
-    const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.handsBusy || hands.palmOn || hands.paging || hands.stage !== 'idle';
-    // (MAGICIAN: a hand lifted a little, to strike or to take again, does not straighten them up at once: the lean is kept
-    //  a moment after the hand goes up, unless something else wants the hands)
-    { const w = leanWanted(f, aheadOf(), leanBusy); leanKeep = w > 0 ? 0.8 : leanBusy ? 0 : Math.max(0, leanKeep - dt); leanWant = w > 0 ? w : leanKeep > 0 && (f.left || f.right) ? leanWant : 0; }
+    // (leaning down to it: MAGICIAN, from the owner: one gesture, one thing, and the view moves only by the wheel. So no
+    //  leaning by itself for a hand held low: crouched (both palms pressed down, or X), with the water or a place to play
+    //  with just ahead, the eye leans down to it, as one kneels at a pond; stood up, it straightens)
+    leanWant = hands3d && (walker.duck ?? 0) > 0.5 && aheadOf() ? 1 : 0; leanKeep = 0;
     walker.lean = (walker.lean ?? 0) + (leanWant - (walker.lean ?? 0)) * Math.min(1, dt * REACH.rate);
     walker.leanDrop = REACH.drop; walker.leanTilt = REACH.tilt; walker.leanAhead = REACH.forward;
     if (!f.right && !f.left && mouseHeld) t.push({ x: 0.5, y: 0.5, mouse: true });
@@ -729,9 +728,8 @@ function tick(dt) {
       if (g.stage === 'idle') { if (open && !g.cool && !tkBusy() && hold(shape === 'point') >= GROWH.aim) { g.stage = 'aim'; g.t = 0; } }
       else if (g.lost > GROWH.lost) end();
       else {
-        // (aimed by the hand: the view turns slowly toward where it is held, as with the other spells)
-        const at = g.stage === 'aim' ? r?.tip : g.stage === 'grow' ? r?.palm : null;   // (bound, the view stays on the vines)
-        if (at) { const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.06); inp.look.x += dz(at.x - 0.5) * 2.2 * dt; inp.look.y += dz(at.y - 0.45) * 1.6 * dt; }
+        // (aimed where the view looks: MAGICIAN, from the owner: the view moves only by the wheel, so the finger no
+        //  longer turns it)
         camera.getWorldDirection(growDir); const hit = world.aim(camera.position, growDir, 34);
         if (g.stage === 'aim') {
           if (!hit.none && Math.random() < dt * 14) fx.spawn({ kind: 3, x: hit.point.x + (Math.random() - 0.5) * 0.8, y: hit.point.y + 0.1, z: hit.point.z + (Math.random() - 0.5) * 0.8, vy: 0.6, life: 0.6, size: [0.1, 0.03], colour: [0.55, 1, 0.35] });
