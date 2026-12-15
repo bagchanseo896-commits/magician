@@ -1,102 +1,78 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // MAGICIAN: Water, the spell: water moved by the hand without touching it (telekinesis). What the hands mean, only;
-// tkwater.js does what it says. Its page has to be open in the book; then:
-//   lift      the right index pointed at the pond and held: water rises from where it points and comes to the hand
-//   follow    held, it goes where the right hand goes (whatever its shape, but as below)
-//   sphere    the right hand closed: the water is drawn tight into a ball
-//   burst     the ball (a fist held a moment) and the hand spread at once: it bursts into drops
-//   stretch   the left hand brought up open beside it: the hands apart draw it long, together press it small
-//   vortex    the right index drawn round in circles: it spins into a whirl
-//   throw     the right hand flicked quickly: it flies the way the hand went
-//   return    the right palm turned down to the ground and held: it goes back into the pond
-//   drop      the right hand lost: it falls
-// One gesture for each, none of them anything else's while the water is held (main.js keeps the wheel, floating,
-// walking and the page from taking them). Pure: tested (tests/unit/tk.test.mjs).
-import { palmUp } from './levitate.js';
+// tkwater.js does what it says. From the owner: it did not follow the hand at once, its gestures were not seen, and it
+// should start anywhere (stronger by water). So, few gestures, each one the camera sees surely. Its page open:
+//   gather   the right index held pointed (TK.hold s), anywhere: water gathers at the hand (from the air, a little;
+//            by the pond or the stream, drawn up out of it, much more: main.js says how much)
+//   held     an open hand: a loose, trembling body of water in the palm, on the hand itself (tkwater.js)
+//   ball     a fist: pressed at once into a dense, glassy ball; opened again, loose again
+//   throw    the hand pushed quickly (across the picture, or at the camera: the hand grows), either way: it flies
+//   drop     the index pointed again (TK.repoint s), or the hand gone (TK.lost s), or the page shut: it falls
+//            (onto a seed planted below, if there is one: main.js)
+// While it is held nothing else takes the hands (main.js). Pure: tested (tests/unit/tk.test.mjs).
 
 export const TK = {
-  hold: 0.3,      // s the index is held pointed at the water before it rises
-  cool: 0.6,      // s after the water is let go before it can be lifted again
-  flick: 2.6,     // view widths a second: the hand this quick throws
-  down: 0.55,     // the palm this far turned to the ground ...
-  downHold: 0.45, // ... for this long gives it back
-  lost: 0.5,      // s without the right hand: it falls
-  fist: 0.3,      // s a fist is held before spreading bursts it
-  spread: 0.3,    // s after the fist opens: spread within this, it bursts
-  turns: 1.25,    // circles of the index to whirl it
-  turnsIn: 1.8,   // s the circles are counted over
+  hold: 0.3,      // s the index is held pointed before the water gathers
+  cool: 0.6,      // s after it is let go before it can be gathered again
+  settle: 0.35,   // s after it gathers before a push throws (the hand coming back from the point)
+  flick: 1.6,     // view widths a second over TK.span: the hand this quick throws (an ordinary move is under 0.6)
+  push: 2.6,      // the hand's size growing this much a second (as a part of itself): pushed at the camera, throws
+  span: 0.09,     // s the push is measured over (works with 10 pictures a second, between them eased)
+  lost: 0.4,      // s without the right hand: it falls
+  repoint: 0.25,  // s the index pointed again: it falls
 };
 
-const open = (h) => h && (h.shape === 'open' || h.shape === 'three');
+const sizeOf = (h) => (h?.pts?.length >= 10 ? Math.hypot(h.pts[9].x - h.pts[0].x, h.pts[9].y - h.pts[0].y) : 0);
 
 export function createTK(T = TK) {
-  let state = 'idle', pointT = 0, cool = 0, lost = 0, fistT = 0, sinceFist = 9, downT = 0;
-  let drawn = false, form = 'blob', stretch = 1, d0 = 0, spin = 0, cx = null, cy = null, ang = null, turns = [], px = null, py = null, vx = 0, vy = 0;
+  let state = 'idle', pointT = 0, cool = 0, lost = 0, since = 0, form = 'blob', again = 0, armed = false;
+  const trail = [];   // [t, x, y, size] of the right hand, the last TK.span s and a bit
+  let now = 0, vx = 0, vy = 0, grow = 0, peak = 0;
   const api = {
     get state() { return state; },
-    /** 'blob' or 'sphere' */
+    /** 'blob' (open) or 'sphere' (a fist) */
     get form() { return form; },
-    /** 1 as it is; above, drawn long between the hands; below, pressed small */
-    get stretch() { return stretch; },
-    /** 0..1 how much it whirls */
-    get spin() { return spin; },
-    /** the right hand's speed (view widths a second), for the throw */
-    get vel() { return { x: vx, y: vy }; },
-    /** the water let go (by the game: it was lost some other way) */
-    reset() { state = 'idle'; cool = T.cool; form = 'blob'; stretch = 1; spin = 0; d0 = 0; turns = []; },
+    /** the push that threw it: across (view widths a second) and at the camera (the hand's growth a second) */
+    get vel() { return { x: vx, y: vy, z: grow }; },
+    /** the quickest the held hand went (view widths a second), for the checks */
+    get peak() { return peak; },
+    /** let go (by the game: it was lost some other way) */
+    reset() { state = 'idle'; cool = T.cool; form = 'blob'; pointT = 0; again = 0; trail.length = 0; },
     /**
-     * One frame. f: { left, right } as hands.js reads them (shape, palm, tip, pts); open: the Water page is open;
-     * canLift(tip): the index points at the pond, within reach. Gives a list of what happened: 'lift', 'throw',
-     * 'burst', 'return', 'drop', 'sphere', 'stretch', 'vortex' (the last three as each is first made, for the lessons).
+     * One frame. f: { right } as hands.js gives it (shape, palm, pts), eased between pictures; open: the Water page is
+     * open. Gives what happened: 'lift', 'sphere', 'blob', 'throw', 'drop'.
      */
-    step(dt, f, { open: pageOpen = true, canLift = () => false } = {}) {
-      const ev = [], r = f?.right ?? null, l = f?.left ?? null;
-      cool = Math.max(0, cool - dt);
-      // (the right hand's speed, smoothed a little: a flick is quick and short)
-      if (r) { if (px != null && dt > 0) { const k = Math.min(1, dt * 18); vx += ((r.palm.x - px) / dt - vx) * k; vy += ((r.palm.y - py) / dt - vy) * k; } px = r.palm.x; py = r.palm.y; }
-      else { px = py = null; vx *= 0.8; vy *= 0.8; }
+    step(dt, f, { open: pageOpen = true } = {}) {
+      const ev = [], r = f?.right ?? null;
+      now += dt; cool = Math.max(0, cool - dt);
+      if (r) { trail.push([now, r.palm.x, r.palm.y, sizeOf(r)]); while (trail.length > 2 && now - trail[1][0] >= T.span) trail.shift(); }
+      else trail.length = 0;
       if (state === 'idle') {
-        pointT = pageOpen && cool <= 0 && r?.shape === 'point' && canLift(r.tip) ? pointT + dt : 0;
-        if (pointT >= T.hold) { state = 'held'; pointT = 0; lost = 0; fistT = 0; sinceFist = 9; downT = 0; form = 'blob'; stretch = 1; spin = 0; d0 = 0; turns = []; ang = null; ev.push('lift'); }
+        pointT = pageOpen && cool <= 0 && r?.shape === 'point' ? pointT + dt : 0;
+        if (pointT >= T.hold) { state = 'held'; pointT = 0; lost = 0; since = 0; again = 0; form = 'blob'; armed = false; trail.length = 0; ev.push('lift'); }
         return ev;
       }
       // ---- held ----
+      since += dt;
       if (!pageOpen) { api.reset(); ev.push('drop'); return ev; }
       if (!r) { if ((lost += dt) > T.lost) { api.reset(); ev.push('drop'); } return ev; }
       lost = 0;
-      // thrown
-      if (Math.hypot(vx, vy) > T.flick) { api.reset(); ev.push('throw'); return ev; }
-      // given back: the palm turned down and held
-      const up = r.pts ? palmUp(r.pts, 'right') : 0;
-      downT = up < -T.down ? downT + dt : 0;
-      if (downT >= T.downHold) { api.reset(); ev.push('return'); return ev; }
-      // the ball, and spread: burst
-      if (r.shape === 'fist') { fistT += dt; sinceFist = 0; if (form !== 'sphere') { form = 'sphere'; ev.push('sphere'); } }
-      else {
-        sinceFist += dt;
-        if (open(r) && fistT >= T.fist && sinceFist <= T.spread) { api.reset(); ev.push('burst'); return ev; }
-        if (sinceFist > T.spread) { fistT = 0; form = 'blob'; }
+      // thrown: the hand pushed, measured over the last TK.span s
+      if (since > T.settle && trail.length >= 2) {
+        const a = trail[0], b = trail[trail.length - 1], span = b[0] - a[0];
+        if (span >= T.span * 0.6) {
+          const sx = (b[1] - a[1]) / span, sy = (b[2] - a[2]) / span, sg = a[3] > 0 ? (b[3] / a[3] - 1) / span : 0;
+          peak = Math.max(peak, Math.hypot(sx, sy));
+          if (Math.hypot(sx, sy) > T.flick || sg > T.push) { vx = sx; vy = sy; grow = Math.max(0, sg); api.reset(); ev.push('throw'); return ev; }
+        }
       }
-      // drawn out or pressed by both hands
-      if (open(l) && (open(r) || r.shape === 'fist')) {
-        const d = Math.hypot(l.palm.x - r.palm.x, l.palm.y - r.palm.y);
-        if (!d0) { d0 = Math.max(0.12, d); }
-        const s = Math.max(0.45, Math.min(2.6, d / d0));
-        if (Math.abs(s - 1) > 0.25 && !drawn) { drawn = true; ev.push('stretch'); }
-        stretch += (s - stretch) * Math.min(1, dt * 10);
-      } else { d0 = 0; drawn = false; stretch += (1 - stretch) * Math.min(1, dt * 4); }
-      // whirled: the index drawn round
-      if (r.shape === 'point') {
-        cx = cx == null ? r.tip.x : cx + (r.tip.x - cx) * Math.min(1, dt * 2.5); cy = cy == null ? r.tip.y : cy + (r.tip.y - cy) * Math.min(1, dt * 2.5);
-        const a = Math.atan2(r.tip.y - cy, r.tip.x - cx), far = Math.hypot(r.tip.x - cx, r.tip.y - cy);
-        if (ang != null && far > 0.015) { let da = a - ang; da = Math.atan2(Math.sin(da), Math.cos(da)); turns.push([dt, da]); }
-        ang = a;
-      } else { ang = null; cx = cy = null; turns = []; }
-      let span = 0, sum = 0; for (let i = turns.length - 1; i >= 0 && span < T.turnsIn; i--) { span += turns[i][0]; sum += turns[i][1]; }
-      if (turns.length > 120) turns.splice(0, turns.length - 120);
-      const whirling = Math.abs(sum) / (2 * Math.PI) >= T.turns;
-      if (whirling && spin < 0.5 && spin + dt * 3 >= 0.5) ev.push('vortex');
-      spin = Math.max(0, Math.min(1, spin + (whirling ? dt * 3 : -dt * 1.2)));
+      // the index pointed again (once it has been something else since it gathered the water): let fall
+      if (r.shape !== 'point') armed = true;
+      again = armed && r.shape === 'point' ? again + dt : 0;
+      if (again >= T.repoint) { api.reset(); ev.push('drop'); return ev; }
+      // a fist: the ball; open: loose
+      const want = r.shape === 'fist' ? 'sphere' : r.shape === 'point' ? form : 'blob';
+      if (want !== form) { form = want; ev.push(form); }
       return ev;
     },
   };

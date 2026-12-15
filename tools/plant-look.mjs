@@ -1,7 +1,7 @@
 // PROTOTYPE - NOT FOR PRODUCTION
 // MAGICIAN: the fruit place (nature.js, byHand) with made-up hands in the world (no webcam): a fruit closed in the right
 // hand, squeezed to a seed, the hand opened over the earth (planted); then Water's page open, water lifted from the
-// stream, brought over the seed and given back (poured on it): it grows, and Growth is known. Shots in shots/plant.
+// stream, held over the seed and let fall (the index pointed again: poured on it): it grows, and Growth is known. Shots in shots/plant.
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 mkdirSync('shots/plant', { recursive: true });
@@ -48,18 +48,17 @@ try {
   const ea = await find('earth', 'fist'); console.log('the earth is under', JSON.stringify(ea));
   await set('fist', ea.x, ea.y); await p.waitForTimeout(600); await set('open', ea.x, ea.y); await p.waitForTimeout(900);
   console.log('let go over the earth', JSON.stringify(await st()));
-  // (Water known and its page open; lifted from the stream ahead, brought over the seed, given back)
+  // (Water known and its page open; gathered (by the stream: drawn up out of it), held over the seed, let fall)
   await p.evaluate(() => window.__spells.learn(window.__SPELLS.findIndex((s) => s.key === 'water'))); await p.waitForTimeout(300);
   console.log('page', await p.evaluate(() => window.__spells.key));
   console.log('down the view', await p.evaluate(() => { const w = window.__reach.world, e = window.__reach.eye, out = []; const cam = e; for (let a = 5; a <= 40; a += 5) { const yaw = window.lab.walker.yaw, d = { x: Math.sin(yaw) * Math.cos(a * Math.PI / 180), y: -Math.sin(a * Math.PI / 180), z: Math.cos(yaw) * Math.cos(a * Math.PI / 180) }; const h = w.aim(cam, Object.assign(cam.clone(), d), 30); out.push(a + ':' + (h.water ? 'W' : h.ground ? 'g' : h.tree ? 't' : '-') + (h.dist ?? 0).toFixed(1)); } return out.join(' '); }));
-  // (pointed lower and lower until the stream is under the finger and it is lifted)
-  let py = 0.6; for (; py <= 1.05; py += 0.04) { await set('point', 0.5, py); await p.waitForTimeout(1100); if ((await p.evaluate(() => window.__tk.state)) === 'held') break; }
-  console.log('lifted with the finger at', py.toFixed(2));
-  for (let i = 1; i <= 20; i++) { await set('open', 0.5, py - (py - 0.6) * i / 20); await p.waitForTimeout(40); } await p.waitForTimeout(800);
+  await set('point', 0.5, 0.6); await p.waitForTimeout(700);
+  console.log('gathered', await p.evaluate(() => JSON.stringify({ state: window.__tk.state, strength: +window.__tkw.strength.toFixed(2), r: +window.__tkw.radius.toFixed(3) })));
+  await set('open', 0.5, 0.6); await p.waitForTimeout(1000);
   console.log('water held', await p.evaluate(() => [window.__tk.state, window.__tkw.phase].join(' ')));
   await p.screenshot({ path: 'shots/plant/3-water.jpg', quality: 86 });
-  await set('open', 0.55, 0.55, 'down'); await p.waitForTimeout(1600);
-  console.log('given back', JSON.stringify(await st()));
+  await set('point', 0.5, 0.6); await p.waitForTimeout(1600);
+  console.log('let fall', JSON.stringify(await st()));
   await p.waitForTimeout(3000); await p.screenshot({ path: 'shots/plant/4-growing.jpg', quality: 86 });
   await p.waitForTimeout(6000); console.log('later', JSON.stringify(await st()), await p.evaluate(() => [...(window.__spells.known ?? [])].join(',')));
   console.log(errs.length ? 'errors: ' + errs.join(' | ') : 'no errors');

@@ -33,16 +33,13 @@ Without `cam` it plays with the keyboard and mouse.
 | Both palms down to the ground, pressed down low (below the chest), held | Crouch: the eye comes down, half pace; raise the hands to stand. (X.) | Hands resting low but not turned down |
 | Left thumb and index pinched, dragged sideways, let go | The spellbook's page curls after the hand; let go past a third of the way and it turns, short of that it falls back. ([ and ].) | Floating or crouching (no page is taken then); a fist |
 | Your hands are in the world, at arm's length, where the camera sees them; reached out, further. A hand touches only what it is in: a trunk or leaves an arm away, the grass, the water. At the water's edge (or a place to play with), lower an open hand: you kneel and lean over, and the hand goes in | Leaves shake, grass parts, the water rings round every finger in it. (`?nohands3d`: the old way, a fingertip pointed far off.) | A right index pointing (a spell's start: it touches nothing); walking, floating, the wheel, a page |
-| A hand in the pond: slapped down, moved along, lifted quickly, then turned, closed or thrown | Waves; a slap splashes, a hand moved leaves a wake, a hand lifted holds water that drips; turned it pours, closed it squirts, thrown it flies. Counts toward learning Water. | Floating (hands are not in the water then); turning a page with the left hand |
+| A hand in the pond: slapped down, moved along, lifted quickly, then turned, closed or thrown | Waves from each fingertip (rings where it stands, a wake behind it); a finger dipped in splashes and bubbles by how fast; the hand under the water looks bluer, light wavering on it; taken out, drops fall from the fingertips for a few seconds and the skin stays wet a while. Waves; a slap splashes, a hand moved leaves a wake, a hand lifted holds water that drips; turned it pours, closed it squirts, thrown it flies. Counts toward learning Water. | Floating (hands are not in the water then); turning a page with the left hand |
 | Right index pointing, the spell's page open | Cast the spell on the open page (only that one); open the hand to throw. | |
-| Water's page open: the right index pointed at the pond, held | Water rises from where it points and hangs before the right hand, following it. | Pointing elsewhere; a passing point |
-| (water held) right hand closed | Drawn into a ball. | |
-| (water held) the ball, the hand spread at once | It bursts into drops. | Opening slowly (it loosens again) |
-| (water held) the left hand open beside it, the hands moved apart or together | Drawn long, or pressed small. | The page (not taken while water is held) |
-| (water held) the index drawn round in circles | It whirls into a spinning disc. | Pointing still |
-| (water held) the right hand flicked | Thrown: it flies and splashes where it lands (the pond rings). | Moving the hand at an ordinary pace (it follows) |
-| (water held) the right palm turned down, held | Given back: it pours into the pond. | |
-| (water held) the right hand lost | It falls. | Lost for a moment (kept) |
+| Water's page open: the right index pointed, held a moment (anywhere) | Water gathers on the right palm: near the pond (within 6 m) a stream rises from it and there is more of it and it hits harder; anywhere else a little, drawn out of the air. | A passing point |
+| (water held) the right hand open, moved | The water sits in the hand, on it in the same frame: it bulges between the fingers, leaks between them when they spread, sags and spills when the palm turns down, sloshes when the hand jerks. | |
+| (water held) the right hand closed | It squirts out between the fingers and is pressed into a glassy ball. Opened again, loose water. | |
+| (water held) the right hand pushed out quickly, or thrown across | Thrown: it flies and splashes where it lands (a ball hits harder; loose water sprays). | Moving the hand at an ordinary pace (it follows) |
+| (water held) the index pointed again, held | Let go: it falls and splashes, or pours onto a seed planted below. Also when the page shuts or the hand is lost. | Lost for a moment (kept) |
 | A hand on a campfire, dandelions or a sprout | Play with it, until you realise its magic. | |
 | A hand brought down onto the flint by the cold campfire, lifted, again | A strike: sparks into the tinder; the third catches. Then fanned, the fire wakes. | A hand resting on the flint (strikes once) |
 | A hand closed on a fruit of the bush by the stream | Picked; held closed, squeezed until only its seed is left. | Opened before (dropped) |

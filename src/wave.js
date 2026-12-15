@@ -46,12 +46,13 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
   const T = WAVE, U = air.uniforms, N = T.res;
   const opts = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false };
   let a = new THREE.WebGLRenderTarget(N, N, opts), b = new THREE.WebGLRenderTarget(N, N, opts);
-  const drops = Array.from({ length: 4 }, () => new THREE.Vector4());
+  // (MAGICIAN: room for every fingertip of both hands, the palms and the wave each pushes ahead of it)
+  const drops = Array.from({ length: 20 }, () => new THREE.Vector4());
   const sim = new THREE.ShaderMaterial({
     uniforms: { tPrev: { value: null }, uTexel: { value: 1 / N }, uDamp: { value: T.damp }, uDrops: { value: drops }, uSize: { value: T.size } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: /* glsl */ `
-      varying vec2 vUv; uniform sampler2D tPrev; uniform float uTexel, uDamp, uSize; uniform vec4 uDrops[4];
+      varying vec2 vUv; uniform sampler2D tPrev; uniform float uTexel, uDamp, uSize; uniform vec4 uDrops[20];
       void main() {
         vec4 c = texture2D(tPrev, vUv);
         float e = uTexel;
@@ -60,7 +61,7 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
         float h = (n * 0.5 - c.g) * uDamp;
         // (pushed down where a hand is)
         vec2 p = (vUv - 0.5) * uSize;
-        for (int i = 0; i < 4; i++) { vec4 d = uDrops[i]; if (d.w != 0.0) { float r = length(p - d.xy); h -= d.w * (1.0 - smoothstep(0.0, d.z, r)); } }
+        for (int i = 0; i < 20; i++) { vec4 d = uDrops[i]; if (d.w != 0.0) { float r = length(p - d.xy); h -= d.w * (1.0 - smoothstep(0.0, d.z, r)); } }
         // (at the field's edge it goes still)
         float edge = smoothstep(0.0, 0.04, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y)));
         gl_FragColor = vec4(h * edge, c.r * edge, 0.0, 1.0);
@@ -106,7 +107,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
   const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const r = g.createRadialGradient(26, 24, 2, 32, 32, 30); r.addColorStop(0, 'rgba(255,255,255,0.95)'); r.addColorStop(0.3, 'rgba(170,225,255,0.55)'); r.addColorStop(0.85, 'rgba(90,170,230,0.35)'); r.addColorStop(1, 'rgba(90,170,230,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
   const hands = [0, 1].map(() => {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false })); s.visible = false; s.renderOrder = 10; scene.add(s);
-    return { s, was: false, vy: 0, py: null, px: null, fast: 0, held: 0, last: null, dripIn: 0, pour: 0, at: new THREE.Vector3(), dir: new THREE.Vector3() };
+    return { s, was: false, vy: 0, py: null, px: null, fast: 0, held: 0, last: null, dripIn: 0, pour: 0, at: new THREE.Vector3(), dir: new THREE.Vector3(),
+      tp: Array.from({ length: 5 }, () => new THREE.Vector3()), tpOn: false, tipIn: [false, false, false, false, false], wetT: 0, tickIn: 0, vel: new THREE.Vector3() };
   });
   const ndc = new THREE.Vector3(), R = Math.random, rnd = (k) => (R() - 0.5) * 2 * k;
   const spray = (p, n, up, wide, size = 0.05) => { for (let i = 0; i < n; i++) fx.spawn({ kind: 3, x: p.x + rnd(0.15), y: p.y + 0.05, z: p.z + rnd(0.15), vx: rnd(wide), vy: up * (0.5 + R()), vz: rnd(wide), life: 0.7 + R() * 0.5, size: [size, size * 0.4], colour: [0.75, 0.9, 1], grav: -9, drag: 0.3 }); };
@@ -121,6 +123,8 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
     did: ['', ''],
     /** (MAGICIAN) whether each hand is on the water now (levitation does not take then) */
     on: [false, false],
+    /** (MAGICIAN) how wet each hand still is, 0..1 (in the water 1; out, drying over a few seconds) */
+    get wet() { return [Math.min(1, hands[0].wetT / 2.6 + (api.on[0] ? 1 : 0)), Math.min(1, hands[1].wetT / 2.6 + (api.on[1] ? 1 : 0))]; },
     /** how much water each hand holds, 0..1 */
     get held() { return [hands[0].held, hands[1].held]; },
     /** a touch pushing the water at (x, z): r m across, k how hard (for others: the Water spell's splash) */
@@ -133,7 +137,7 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
       for (let h = 0; h < 2; h++) {
         const H = hands[h], t = touches?.[h] ?? null;
         api.did[h] = '';
-        if (!t) { api.on[h] = false; H.was = false; H.py = H.px = null; H.last = null; if (H.held > 0) { H.held = 0; H.s.visible = false; } continue; }
+        if (!t) { H.tpOn = false; api.on[h] = false; H.was = false; H.py = H.px = null; H.last = null; if (H.held > 0) { H.held = 0; H.s.visible = false; } continue; }
         const vy = H.py == null || dt <= 0 ? 0 : (t.y - H.py) / dt, vx = H.px == null || dt <= 0 ? 0 : (t.x - H.px) / dt;
         H.vy += (vy - H.vy) * Math.min(1, dt * 14); H.fast += (Math.hypot(vx, vy) - H.fast) * Math.min(1, dt * 14);
         H.py = t.y; H.px = t.x;
@@ -152,8 +156,26 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
         if (on) {
           // the hand in the water always moves it: harder for a quicker hand
           drop(p.x, p.z, 0.35, 0.012 + Math.min(0.05, speed * 0.02));
-          // (and round each finger in it: the whole hand moves the water, not one point)
-          for (const w of hit.wet ?? []) if (R() < 0.35) drop(w.x, w.z, 0.12, 0.004 + Math.min(0.02, speed * 0.008));
+          // (MAGICIAN, from the owner: touching the water should feel like it. Each fingertip in it pushes it by how fast
+          //  it goes (a ring where it stands still, a wake behind it as it moves); one that goes in makes its own splash
+          //  and bubbles, by how fast it went in; a quick hand throws spray off its tips; and the palm pushes a wave ahead)
+          if (t.tips) {
+            for (let i = 0; i < 5; i++) {
+              const q = t.tips[i], inW = q.y < W && world.ground(q.x, q.z) < W;
+              const v = H.tpOn && dt > 0 ? Math.hypot(q.x - H.tp[i].x, q.z - H.tp[i].z) / dt : 0, vin = H.tpOn && dt > 0 ? (H.tp[i].y - q.y) / dt : 0;
+              if (inW) {
+                drop(q.x, q.z, 0.09 + Math.min(0.08, v * 0.03), 0.006 + Math.min(0.035, v * 0.014));
+                if (!H.tipIn[i] && vin > 0.15) { const k = Math.min(1, vin / 2); spray({ x: q.x, y: W, z: q.z }, Math.round(2 + 10 * k), 0.6 + 2 * k, 0.4 + k, 0.025 + 0.02 * k); for (let b = 0; b < 3 + 5 * k; b++) fx.spawn({ kind: 3, x: q.x + rnd(0.02), y: W - 0.02, z: q.z + rnd(0.02), vx: rnd(0.05), vy: 0.25 + R() * 0.3, vz: rnd(0.05), life: 0.45, size: [0.012, 0.02], colour: [0.92, 0.97, 1], grav: 0, drag: 1 }); if (H.tickIn <= 0) { burst(0.15 + 0.5 * k, 1700 + 600 * R(), 0.12); H.tickIn = 0.06; } }
+                if (v > 1.6 && R() < dt * 8 * v) spray({ x: q.x, y: W, z: q.z }, 1, 0.5 + 0.3 * v, 0.3 + 0.2 * v, 0.03);
+              } else if (H.tipIn[i]) { H.wetT = 2.6; for (let b = 0; b < 3; b++) fx.spawn({ kind: 3, x: q.x + rnd(0.01), y: q.y - 0.01, z: q.z + rnd(0.01), vx: rnd(0.1), vy: -0.4, vz: rnd(0.1), life: 0.7, size: [0.022, 0.01], colour: [0.75, 0.9, 1], grav: -9, drag: 0.1 }); }
+              H.tipIn[i] = inW; H.tp[i].copy(q);
+            }
+            H.tpOn = true;
+            if (H.last && speed > 0.25) { H.vel.set(p.x - H.last.x, 0, p.z - H.last.z); }
+          }
+          // the palm's bow wave, ahead of the way it goes
+          if (speed > 0.25 && H.vel.lengthSq() > 1e-8) { const l = Math.hypot(H.vel.x, H.vel.z); drop(p.x + (H.vel.x / l) * 0.16, p.z + (H.vel.z / l) * 0.16, 0.22, Math.min(0.06, speed * 0.02)); }
+          if (!t.tips) for (const w of hit.wet ?? []) if (R() < 0.35) drop(w.x, w.z, 0.12, 0.004 + Math.min(0.02, speed * 0.008));
           loud = Math.max(loud, Math.min(1, speed / 3));
         }
         if (what === 'slap') { drop(p.x, p.z, 0.9, 0.35); spray(p, 26, 3.2, 1.6, 0.07); burst(1, 1100, 0.45); onPlay(0.08); }
@@ -178,6 +200,13 @@ export function createWave({ renderer, air, world, camera, scene, fx, sound = nu
         }
         H.s.visible = H.held > 0.03;
         if (H.s.visible) { H.s.position.copy(H.at); H.s.scale.setScalar(0.09 + 0.1 * H.held); H.s.material.opacity = 0.6 + 0.4 * H.held; }
+        // (out of the water: drops off the fingertips for a while, ticking, fewer as they dry)
+        H.tickIn -= dt;
+        if (!on && t.tips) { for (let i = 0; i < 5; i++) { if (H.tipIn[i]) { H.wetT = 2.6; H.tipIn[i] = false; } H.tp[i].copy(t.tips[i]); } H.tpOn = true; }
+        if (!on && H.wetT > 0 && t.tips) {
+          H.wetT -= dt; const k = H.wetT / 2.6;
+          if (R() < dt * (2 + 14 * k)) { const q = t.tips[Math.floor(R() * 5)]; fx.spawn({ kind: 3, x: q.x, y: q.y - 0.008, z: q.z, vx: 0, vy: -0.1, vz: 0, life: 1.2, size: [0.02, 0.009], colour: [0.75, 0.9, 1], grav: -9, drag: 0.05 }); if (H.tickIn <= 0 && R() < 0.5) { drip(0.25 + 0.4 * k); H.tickIn = 0.1; } }
+        }
         H.was = on;
       }
       if (swish) swish.gain.setTargetAtTime(sound?.quiet ? 0 : 0.18 * loud, ctx.currentTime, 0.06);

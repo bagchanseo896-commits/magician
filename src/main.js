@@ -45,7 +45,7 @@ import { REACH, handInWorld, contactOf, leanWanted } from './reach.js';
 import { createHand3D } from './hand3d.js';
 import { createBook3D } from './book3d.js';
 import { createTK } from './tk.js';
-import { createTKWater } from './tkwater.js';
+import { createTKWater, TKW, strengthAt } from './tkwater.js';
 import { createVines } from './vines.js';
 import { palmUp } from './levitate.js';
 import { createLight } from './light.js';
@@ -469,9 +469,19 @@ if (play && hands) { wave = createWave({ renderer, air, world, camera, scene, fx
 const tk = wave && q.has('cam') && !capture ? createTK() : null;
 const tkw = tk ? createTKWater({ scene, camera, world, fx, wave, onSplash: (x, z) => nature?.water?.(x, z),
   // (given back within reach of a seed planted (nature.js), it is poured on the seed and not into the pond)
-  pourTo: (at) => { const p = nature?.fruitPlace; return p?.planted && !p.watered && Math.hypot(at.x - p.x, at.z - p.z) < 2.2 ? new THREE.Vector3(p.x, world.ground(p.x, p.z) + 0.05, p.z) : null; } }) : null;
-if (tk) { window.__tk = tk; window.__tkw = tkw; }
-const tkLift = new THREE.Vector3(), tkPalm = new THREE.Vector3(), tkDir = new THREE.Vector3();
+  pourTo: (at) => { const p = nature?.fruitPlace; return p?.planted && !p.watered && Math.hypot(at.x - p.x, at.z - p.z) < 2.2 ? new THREE.Vector3(p.x, world.ground(p.x, p.z) + 0.05, p.z) : null; },
+  // (the ball thrown strikes: the ruin's blocks it lands among are pushed the way it went)
+  onHit: (p, v, k) => { const l = Math.hypot(v.x, v.z) || 1; ruin?.push(p.x, p.z, v.x / l, v.z / l, 1.5 + k, 40 * k, 0.12); } }) : null;
+if (tk) { window.__tk = tk; window.__tkw = tkw; window.__tkLag = () => (handOn[1] ? Math.abs(tkw.at.distanceTo(palmOf(handShown[1], new THREE.Vector3())) - tkw.radius * 0.7 - 0.012) : 0); }
+const tkSrc = new THREE.Vector3(), tkPalm = new THREE.Vector3();
+let handWarm = false;   // (while loading: the hand drawn once, left as it is)
+const tipLists = [[4, 8, 12, 16, 20], [4, 8, 12, 16, 20]], tipPts = [0, 1].map(() => Array.from({ length: 5 }, () => new THREE.Vector3()));
+let tkEv = [];
+// (the nearest water to p within TKW.near m, round about it: its distance, its place in tkSrc; or null)
+const nearWater = (p) => { if (world.ground(p.x, p.z) < world.water) { tkSrc.set(p.x, world.water, p.z); return 0; }
+  for (let d = 0.5; d <= TKW.near; d += 0.5) for (let k = 0, n = Math.round(8 + d * 4); k < n; k++) { const a = (k / n) * Math.PI * 2, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d; if (world.ground(x, z) < world.water) { tkSrc.set(x, world.water, z); return d; } }
+  return null; };
+const palmOf = (pts, out) => out.set(0, 0, 0).add(pts[0]).add(pts[5]).add(pts[9]).add(pts[13]).add(pts[17]).multiplyScalar(0.2);
 const tkBusy = () => Boolean((tk && (tk.state === 'held' || tkw.active)) || (grow && grow.stage !== 'idle'));
 // (MAGICIAN: Growth, the spell, with the webcam: its page open, the right index pointed (held a moment) aims it, the view
 //  turning toward the finger; then the palm turned up pours growth where it is aimed, a fist binds there with vines,
@@ -486,14 +496,14 @@ const tkHint = (() => {
   const el = document.createElement('div');
   el.style.cssText = 'position:fixed;left:50%;bottom:11vh;transform:translateX(-50%);z-index:4;pointer-events:none;font:600 1.55vh "Palatino Linotype",Georgia,serif;letter-spacing:0.32em;color:#f3e4c0;text-shadow:0 1px 6px rgba(0,0,0,0.7);opacity:0;transition:opacity 0.5s';
   document.body.appendChild(el);
-  let done = {}; try { done = JSON.parse(localStorage.getItem('magician.tk') ?? '{}'); } catch {}
-  const say = { lift: 'POINT AT THE POND, AND HOLD', sphere: 'CLOSE THE HAND: A BALL', burst: 'THEN SPREAD IT: IT BURSTS', stretch: 'BRING THE OTHER HAND: DRAW IT OUT', vortex: 'CIRCLE THE FINGER: A WHIRL', throw: 'FLICK THE HAND: THROW IT', return: 'PALM DOWN: GIVE IT BACK' };
+  let done = {}; try { done = JSON.parse(localStorage.getItem('magician.tk2') ?? '{}'); } catch {}
+  const say = { lift: 'POINT AND HOLD: WATER GATHERS (MORE BY WATER)', sphere: 'CLOSE THE HAND: A BALL', throw: 'PUSH THE HAND: THROW IT', drop: 'POINT AGAIN: LET IT FALL' };
   return {
-    did(e) { if (say[e] && !done[e]) { done[e] = 1; try { localStorage.setItem('magician.tk', JSON.stringify(done)); } catch {} } },
+    did(e) { if (say[e] && !done[e]) { done[e] = 1; try { localStorage.setItem('magician.tk2', JSON.stringify(done)); } catch {} } },
     show(open, held, ball) {
       let k = null;
       if (open && !held && !done.lift) k = 'lift';
-      else if (held) k = ball && !done.burst ? 'burst' : ['sphere', 'stretch', 'vortex', 'throw', 'return'].find((e) => !done[e]) ?? null;
+      else if (held) k = ['sphere', 'throw', 'drop'].find((e) => !done[e]) ?? null;
       el.textContent = k ? say[k] : ''; el.style.opacity = k ? 0.9 : 0;
     },
   };
@@ -672,6 +682,7 @@ function tick(dt) {
     // (floating or crouching by the palms, the hands are not in the water; the left hand turning a page is not either)
     // (a hand in the water is seen through it)
     hand3d?.wet(Boolean(t.some((s) => s.hit?.water)));
+    if (hand3d && wave) { const wt = wave.wet; hand3d.soak(Math.max(wt[0], wt[1])); }
     if (grow) {
       const r = f.right, open = spells.key === 'growth', g = grow;
       g.cool = Math.max(0, g.cool - dt);
@@ -704,18 +715,17 @@ function tick(dt) {
     grow?.vines.update(dt);
     if (tk) {
       const open = spells.key === 'water';
-      const canLift = (tip) => { tkDir.set(tip.x * 2 - 1, -(tip.y * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize(); const h = world.aim(camera.position, tkDir, 30); if (h.water && h.dist < 30) { tkLift.copy(h.point); return true; }
-        // (MAGICIAN: just off the water's edge, a narrow stream seen from the side: the nearest water within a metre will do)
-        if (h.ground && h.dist < 30) for (const r of [0.5, 1.0]) for (let k = 0; k < 8; k++) { const x = h.point.x + Math.cos(k * 0.785) * r, z = h.point.z + Math.sin(k * 0.785) * r; if (world.ground(x, z) < world.water) { tkLift.set(x, world.water, z); return true; } }
-        return false; };
-      const ev = tk.step(dt, f, { open, canLift });
-      if (ev.includes('lift')) tkw.lift(tkLift);
-      tkw.update(dt, tk, ev, handOn[1] && f.right ? tkPalm.copy(handPts[1][0]).add(handPts[1][9]).multiplyScalar(0.5) : null, f.right?.palm ?? null);
+      const ev = tk.step(dt, f, { open });
+      // (gathered: at the hand, stronger by water; from the air away from it)
+      if (ev.includes('lift')) { const at = handOn[1] ? palmOf(handShown[1], tkPalm) : tkPalm.copy(walker.feet).setY(walker.feet.y + 1.3); const d = nearWater(at); tkw.lift(at, d == null ? null : tkSrc, strengthAt(d)); }
+      tkEv = ev;   // (the water itself is put on the hand after the hand is, below)
       for (const e of ev) { tkHint.did(e); if (e === 'lift') play.boost?.(0); }
       tkHint.show(open, tk.state === 'held', tk.form === 'sphere');
     }
     const levOn = lev.mode === 'float' || lev.mode === 'crouch';
-    wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0) } : null]);
+    // (MAGICIAN: and the fingertips in the world, each touching the water for itself)
+    const tipsOf = (k) => (hands3d && handOn[k] ? tipLists[k].map((i, n) => tipPts[k][n].copy(handPts[k][i])) : null);
+    wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1), tips: tipsOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0), tips: tipsOf(0) } : null]);
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)
@@ -817,8 +827,11 @@ function tick(dt) {
       for (let i = 0; i < 21; i++) handShown[k][i].lerp(handPts[k][i], a);
       shownOn[k] = true;
     }
-    hand3d.update([handOn[0] ? handShown[0] : null, handOn[1] ? handShown[1] : null]);
+    if (!handWarm) hand3d.update([handOn[0] ? handShown[0] : null, handOn[1] ? handShown[1] : null]);
+    hand3d.water(world.water, performance.now() / 1000);
   }
+  // (MAGICIAN: the water held, on the right hand as it is drawn this frame)
+  if (tkw) { const on = hand3d && handOn[1]; tkw.update(dt, tk, tkEv, on ? palmOf(handShown[1], tkPalm) : null, on ? handShown[1] : null, Boolean(hands.frame?.right?.pts && palmUp(hands.frame.right.pts, 'right') < -0.5)); tkEv = []; }
   if (book3d && spells) {
     const ks = spells.known.filter((i) => !SPELLS[i].sandbox), at = ks.indexOf(spells.selected), f = hands?.frame ?? {};
     const peek = (d) => (ks.length > 1 && at >= 0 ? SPELLS[ks[(at + d + ks.length) % ks.length]] : null);
@@ -926,7 +939,7 @@ function warmMagic() {
   world.warm?.(true);
 }
 timings.warm = [];
-book3d?.warm?.(renderer, camera, scene, SPELLS); wave?.warm?.(); tkw?.warm?.(true); grow?.vines.warm(true);
+book3d?.warm?.(renderer, camera, scene, SPELLS); wave?.warm?.(); tkw?.warm?.(true); grow?.vines.warm(true); hand3d?.warm?.(camera); handWarm = Boolean(hand3d);
 for (let i = 0; i < (capture ? 3 : 6); i++) {
   const t = performance.now();
   if (i > 0) warmMagic();
@@ -935,7 +948,7 @@ for (let i = 0; i < (capture ? 3 : 6); i++) {
   timings.warm.push(Math.round(performance.now() - t));
 }
 world.warm?.(false);
-book3d?.cool?.(); tkw?.warm?.(false); grow?.vines.warm(false);
+book3d?.cool?.(); tkw?.warm?.(false); grow?.vines.warm(false); hand3d?.hide?.(); handWarm = false;
 lap('first frames');
 
 let last = performance.now();
