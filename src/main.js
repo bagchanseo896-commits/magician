@@ -680,12 +680,14 @@ function tick(dt) {
     // the water is touched where a hand's index tip is (the right one only while it is not casting), or, with no
     // hands, at the middle of the view while the mouse is held
     const f = hands?.frame ?? {}, t = [];
-    // (MAGICIAN: with the hands in the world, a hand touches what it is in (reach.js); a right index pointing is a
-    //  spell's start and touches nothing)
+    // (MAGICIAN: with the hands in the world, a hand touches what it is in (reach.js), as a real hand does: by the whole
+    //  hand, whatever shape it is in and whatever else it is doing (from the owner: touching is as one really touches,
+    //  not with a finger). Without them (keys and mouse) the old ways stay.)
     const hitOf = (k) => (hands3d ? (handOn[k] ? contactOf(handPts[k], world, camera.position) : null) : undefined);
-    const rightTouch = f.right && hands.stage === 'idle' && !(hands3d && f.right.shape === 'point') && !tkBusy();
+    const rightTouch = Boolean(f.right && (hands3d || (hands.stage === 'idle' && !tkBusy())));
     if (rightTouch) t.push({ ...f.right.tip, right: true, hit: hitOf(1) });
-    if (f.left && (hands3d || f.left.shape !== 'fist') && !hands.paging) t.push({ ...f.left.tip, hit: hitOf(0) });
+    const leftTouch = Boolean(f.left && (hands3d || (f.left.shape !== 'fist' && !hands.paging)));
+    if (leftTouch) t.push({ ...f.left.tip, hit: hitOf(0) });
     // (leaning down to it: a hand low and open, the water or a place to play with just ahead, nothing else going on)
     const leanBusy = !hands3d || tkBusy() || (shoulders.streak ?? 0) > 0 || lev.handsBusy || hands.palmOn || hands.paging || hands.stage !== 'idle';
     // (MAGICIAN: a hand lifted a little, to strike or to take again, does not straighten them up at once: the lean is kept
@@ -744,7 +746,7 @@ function tick(dt) {
     const levOn = lev.handsBusy;
     // (MAGICIAN: and the fingertips in the world, each touching the water for itself)
     const tipsOf = (k) => (hands3d && handOn[k] ? tipLists[k].map((i, n) => tipPts[k][n].copy(handPts[k][i])) : null);
-    wave?.update(dt, [rightTouch && !levOn ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1), tips: tipsOf(1) } : null, f.left && !levOn && !hands.paging ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0), tips: tipsOf(0) } : null]);
+    wave?.update(dt, [rightTouch && (hands3d || !levOn) ? { ...f.right.tip, shape: f.right.shape, hit: hitOf(1), tips: tipsOf(1) } : null, leftTouch && (hands3d || !levOn) ? { ...f.left.tip, shape: f.left.shape, hit: hitOf(0), tips: tipsOf(0) } : null]);
   }
   if (spells && found) book.show(spells.key ? SPELLS[spells.selected] : null, play ? spells.known.filter((i) => !SPELLS[i].sandbox).length : found.count, play ? 5 : found.total);
   third = false;   // (web-magic: always through one's own eyes)
