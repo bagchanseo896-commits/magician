@@ -358,7 +358,7 @@ if (hands && q.has('cam')) import('./camera.js').then((m) => m.webcamSource().th
 const book = createBook(document.body);
 // (MAGICIAN: the spellbook as a real book in the first person (book3d.js); ?flatbook: the flat one drawn over the view)
 const book3d = !capture && !q.has('flatbook') ? createBook3D(scene, { renderer }) : null;
-if (book3d) book.flat?.(false);
+if (book3d) { book.flat?.(false); window.__book3d = book3d; }
 window.__book = book;
 if (q.has('modelcheck')) import('./camera.js').then(async (m) => { const t0 = performance.now(); const mk = await m.loadMarker(); const c = document.createElement('canvas'); c.width = 64; c.height = 64; const r = mk.detectForVideo(c, performance.now()); window.__model = { ok: true, ms: Math.round(performance.now() - t0), hands: r.landmarks.length }; }).catch((e) => { window.__model = { ok: false, error: String(e?.message ?? e) }; });
 const light = createLight(document.body);
@@ -396,6 +396,7 @@ const handPts = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vect
 // (MAGICIAN: the hands as drawn: eased toward where they are read, quickly (a thirtieth of a second), so the depth read
 //  from the palm's size, which jumps a little with each picture, does not shake them; touching uses where they are read)
 const handShown = [0, 1].map(() => Array.from({ length: 21 }, () => new THREE.Vector3())), shownOn = [false, false];
+const holdPts = Array.from({ length: 21 }, () => new THREE.Vector3());   // (the left hand holding the book: book3d.js)
 const handOn = [false, false], handBase = [0, 0], bookHand = new THREE.Vector3();
 let leanWant = 0, leanKeep = 0;
 const aheadOf = (() => { const v = new THREE.Vector3(); return () => {
@@ -859,6 +860,8 @@ function tick(dt) {
     // (the left hand seen open and at rest: the book lies by it)
     const rests = hand3d && handOn[0] && f.left?.shape === 'open' && !hands.paging && !hands.palmOn && !lev.handsBusy && !(walker.lean > 0.1);
     book3d.update({ dt, camera, walker, spell: spells.key ? SPELLS[spells.selected] : null, next: peek(1), prev: peek(-1), n: ks.length, of: play ? 5 : (found?.total ?? 5), curl: hands?.curl ?? 0, leftHand: rests ? bookHand.copy(handPts[0][0]).add(handPts[0][9]).multiplyScalar(0.5) : null });
+    // (MAGICIAN, from the owner: the book is held as a real one: the left hand not seen, a left hand holds it)
+    if (hand3d && !handWarm && !handOn[0]) { const hp = book3d.holdPts(holdPts); if (hp) hand3d.update([hp, handOn[1] ? handShown[1] : null]); }
   }
   world.update(dt, walker.feet, camera, walker.speed, walker.lift ?? 0);
   if (!handStaff) staff?.update(dt, walker, camera, world.sunAt?.(camera.position) ?? 1);

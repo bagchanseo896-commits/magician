@@ -36,10 +36,11 @@ export function createHand3D(scene) {
   const rod = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true); rod.translate(0, 0.5, 0);
   const ball = new THREE.SphereGeometry(1, 12, 8);
   const rods = new THREE.InstancedMesh(rod, skin, BONES.length * 2), balls = new THREE.InstancedMesh(ball, skin, 42);
+  rods.renderOrder = 30; balls.renderOrder = 30;   // (after the book (book3d.js): a hand holding it is over it where it is in front)
   for (const m of [rods, balls]) { m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.count = 0; scene.add(m); }
   const palms = [0, 1].map(() => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(60 * 3), 3));
-    const mesh = new THREE.Mesh(g, skin); mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); return mesh;
+    const mesh = new THREE.Mesh(g, skin); mesh.renderOrder = 30; mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh); return mesh;
   });
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3(), s = new THREE.Vector3(), n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
   return {
@@ -68,7 +69,7 @@ export function createHand3D(scene) {
       rods.instanceMatrix.needsUpdate = true; balls.instanceMatrix.needsUpdate = true;
     },
     /** (MAGICIAN) a hand in the water is seen through it (the water's surface is not see-through): drawn over it, a little blue */
-    wet(on) { if (skin.depthTest === !on) return; skin.depthTest = !on; for (const m of [rods, balls, ...palms]) m.renderOrder = on ? 12 : 0; },
+    wet(on) { if (skin.depthTest === !on) return; skin.depthTest = !on; for (const m of [rods, balls, ...palms]) m.renderOrder = 30; },
     /** (MAGICIAN) the water's level (world y) and the time, for the hand seen under it */
     water(y, t) { WU.uWaterY.value = y; WU.uT.value = t; },
     /** (MAGICIAN) how wet the hands are, 0..1: a sheen and darker skin */

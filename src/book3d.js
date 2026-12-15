@@ -7,15 +7,35 @@
 // after the hand, and once let go past a third it goes over on its own; [ and ] turn it too. A page found is drawn on
 // it in ink, stroke by stroke. Not there until a page is known. A few draws (boards, blocks, two pages, the turning
 // page's two sides), made once.
+// (From the owner: the spell pages seen at the left in the first person, as real. So: a book of a real size, nearer and
+// lower, its edge going out of the view as a book held in the hand does; its pages bowed up from the spine as an open
+// book's are; lit by the day more than glowing; and, with the webcam, held: while the left hand is not seen, a left
+// hand under it, the thumb over the bottom of the left page (holdPts(), drawn by hand3d.js), and while the left hand is
+// seen open and at rest, the book lies in it.)
 import * as THREE from 'three';
 import { EMBLEMS } from './hud.js';
 
 export const BOOK3D = {
-  at: [-0.215, -0.145, -0.46],   // in front of the eye (m): left, down, ahead
-  tilt: -0.74,                  // rad: lying back, open toward the eye
-  turnTo: 0.36,                 // rad: turned in toward the middle
-  page: [0.095, 0.13],         // m: a page's width and height
+  at: [-0.2, -0.1, -0.47],      // in front of the eye (m): left, down, ahead
+  tilt: -0.8,                   // rad: lying back, open toward the eye (held up, as one reads)
+  turnTo: 0.5,                  // rad: turned in toward the middle
+  roll: 0.12,                   // rad: leaning in, as a book held in the left hand does
+  page: [0.12, 0.165],          // m: a page's width and height (a small real book)
+  bow: 0.008,                   // m: how high the pages bow up from the spine
+  glow: 0.32,                   // how much the pages shine of themselves (the rest is the day's light)
 };
+
+// (MAGICIAN: the left hand holding the book, in the book's own frame (m; x across, the left page at -x, y up the page,
+//  z out of it toward the eye): the wrist below the bottom edge, the palm and fingers up behind the left board, the
+//  thumb come round over the bottom edge to lie on the left page; MediaPipe's 21 points, so hand3d.js draws it)
+const HOLD = [
+  -0.072, -0.155, -0.034,                                                                                 // wrist
+  -0.05, -0.14, -0.022, -0.034, -0.116, -0.008, -0.027, -0.092, 0.008, -0.024, -0.07, 0.006,              // thumb
+  -0.05, -0.082, -0.03, -0.047, -0.042, -0.026, -0.045, -0.016, -0.025, -0.044, 0.006, -0.024,            // index
+  -0.07, -0.078, -0.031, -0.069, -0.034, -0.026, -0.069, -0.006, -0.025, -0.069, 0.017, -0.024,           // middle
+  -0.09, -0.08, -0.03, -0.092, -0.04, -0.026, -0.093, -0.014, -0.025, -0.094, 0.006, -0.024,              // ring
+  -0.107, -0.088, -0.028, -0.111, -0.058, -0.026, -0.113, -0.039, -0.025, -0.114, -0.022, -0.024,         // little
+];
 
 const INK = '#3a2414', PAPER = ['#efe2bf', '#e3d1a5', '#cdb889'];
 
@@ -75,7 +95,9 @@ export function createBook3D(scene, { renderer } = {}) {
     if (!p) { p = tex(); drawPage(p.g, 256, 352, what); p.t.needsUpdate = true; cache.set(key, p); }
     return p;
   };
-  const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, depthTest: false, depthWrite: false, ...o });
+  // (drawn over the world always (a wall near does not cut it), but its depth written: a hand drawn after it is hidden
+  //  behind it, and over it in front, as a hand holding it is)
+  const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0, depthFunc: THREE.AlwaysDepth, ...o });
   const leather = mat({ color: '#4a2a18', roughness: 0.7, emissive: '#1a0c06', emissiveIntensity: 0.4 });
   const edges = mat({ color: '#d8c79e', emissive: '#3a2c18', emissiveIntensity: 0.35 });
   const order = (m, k) => { m.renderOrder = 20 + k; m.frustumCulled = false; return m; };
@@ -87,9 +109,11 @@ export function createBook3D(scene, { renderer } = {}) {
   const blockGeo = new THREE.BoxGeometry(W - 0.002, H - 0.002, 0.009);
   [-1, 1].forEach((s) => { const m = order(new THREE.Mesh(blockGeo, edges), 1); m.position.set(s * (W / 2), 0, -0.0055); m.rotation.y = -s * 0.07; root.add(m); });
   // the two open pages
-  const flat = new THREE.PlaneGeometry(W, H);
+  // (bowed: rising steeply out of the spine, coming down to lie on the pages under them at the edge)
+  const bowOf = (d) => BOOK3D.bow * Math.sqrt(Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, d)))));
+  const bowed = (side) => { const g = new THREE.PlaneGeometry(W, H, 12, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, bowOf(side < 0 ? (W / 2 - x) / W : (x + W / 2) / W)); } g.computeVertexNormals(); return g; };
   const pageMat = () => mat({ map: null, roughness: 0.92, emissive: '#ffffff', emissiveIntensity: 0.0, emissiveMap: null });
-  const left = order(new THREE.Mesh(flat, pageMat()), 2), right = order(new THREE.Mesh(flat, pageMat()), 2);
+  const left = order(new THREE.Mesh(bowed(-1), pageMat()), 2), right = order(new THREE.Mesh(bowed(1), pageMat()), 2);
   left.position.set(-W / 2, 0, 0.0012); left.rotation.y = 0.07; right.position.set(W / 2, 0, 0.0012); right.rotation.y = -0.07;
   root.add(left, right);
   // the turning page: bent along its width (CPU, 17 x 2 points), its two sides
@@ -100,7 +124,7 @@ export function createBook3D(scene, { renderer } = {}) {
   const turner = new THREE.Group(); turner.add(front, back); turner.position.z = 0.0024; turner.visible = false; root.add(turner);
   // (a picture seen from the page's back, or on a page drawn mirrored, is mirrored back: the same canvas, x turned round)
   const mir = (p) => { if (!p.tm) { p.tm = new THREE.CanvasTexture(p.c); p.tm.colorSpace = THREE.SRGBColorSpace; p.tm.wrapS = THREE.RepeatWrapping; p.tm.repeat.x = -1; p.tm.offset.x = 1; } return { t: p.tm }; };
-  const setMap = (m, p) => { if (m.material.map !== p.t) { m.material.map = p.t; m.material.emissiveMap = p.t; m.material.emissiveIntensity = 0.55; m.material.needsUpdate = true; } };
+  const setMap = (m, p) => { if (m.material.map !== p.t) { m.material.map = p.t; m.material.emissiveMap = p.t; m.material.emissiveIntensity = BOOK3D.glow; m.material.needsUpdate = true; } };
   /** the turning page's shape: a 0..1 of the way over (0 lying on the right), and how much it curls */
   const shape = (a, curl) => {
     const pos = bend.attributes.position;
@@ -109,15 +133,36 @@ export function createBook3D(scene, { renderer } = {}) {
       // (the free edge lags behind the spine as it is drawn over: the page curls)
       const ang = a * Math.PI + curl * Math.sin(a * Math.PI) * (u * u) * 0.9;
       // (laid along its length so it bends, not hinges: each bit turned a little more than the last)
-      pos.setXYZ(i, x * Math.cos(ang), y, x * Math.sin(ang) + 0.012 * Math.sin(a * Math.PI) * u);
+      const b = bowOf(u) * (1 - Math.sin(a * Math.PI) * 0.5);   // (bowed as the page under it, while it lies)
+      pos.setXYZ(i, x * Math.cos(ang) - b * Math.sin(ang), y, x * Math.sin(ang) + b * Math.cos(ang) + 0.012 * Math.sin(a * Math.PI) * u);
     }
     pos.needsUpdate = true; bend.computeVertexNormals();
   };
 
+  // (the arm the holding hand is on: a robe's sleeve from the wrist down out of the view; seen only while it holds)
+  const SLEEVE = 0.3, sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.05, SLEEVE, 14, 1, true).translate(0, -SLEEVE / 2, 0), new THREE.MeshStandardMaterial({ color: '#2c2238', roughness: 0.95, side: THREE.DoubleSide, emissive: '#0c0812', emissiveIntensity: 0.5 }));
+  sleeve.renderOrder = 31; sleeve.frustumCulled = false; sleeve.visible = false; scene.add(sleeve);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.006, 6, 18).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8a6a34', roughness: 0.6, metalness: 0.3 }));
+  cuff.renderOrder = 31; cuff.frustumCulled = false; sleeve.add(cuff); cuff.position.y = -0.012;
+  const ARM = new THREE.Vector3(), AD = new THREE.Vector3(), AU = new THREE.Vector3(0, 1, 0);
   const U = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), want = new THREE.Vector3(), hand = new THREE.Vector3();
   let t = 0, shown = null, turn = null, inkKey = null, inkT = 1, rest = 0, nOf = { n: 0, of: 5 }, warming = false;
   return {
     get visible() { return root.visible; },
+    /** its settings (for checks: where it is held is read each frame) */
+    get T() { return BOOK3D; },
+    /** MAGICIAN: the left hand holding it, for hand3d.js to draw while the left hand is not seen: 21 points in the
+     *  world (out), or null while the book is not there */
+    holdPts(out) {
+      if (!root.visible) return null;
+      root.updateMatrixWorld();
+      for (let i = 0; i < 21; i++) out[i].fromArray(HOLD, i * 3).applyMatrix4(root.matrixWorld);
+      // (the sleeve: from just above the wrist, down and back, the way the forearm goes from the hand: away from the knuckles)
+      ARM.copy(out[0]).sub(out[9]).normalize();
+      AD.copy(out[0]).addScaledVector(ARM, 0.025);
+      sleeve.position.copy(AD); sleeve.quaternion.setFromUnitVectors(AU, ARM.negate()); sleeve.visible = true;
+      return out;
+    },
     /** MAGICIAN: made ready while the world loads: the pages' pictures on every side (the turning page's two, mirrored
      *  too) built and sent to the card, so the first page turned does not stop the picture (it did, for 80-100 ms) */
     warm(renderer, camera, lights, spells = []) {
@@ -143,7 +188,7 @@ export function createBook3D(scene, { renderer } = {}) {
     update(o) {
       const { camera, dt } = o;
       t += dt;
-      root.visible = o.n > 0 || warming;
+      root.visible = o.n > 0 || warming; sleeve.visible = false;
       if (!root.visible) return;
       // ---- where it is: low on the left of the eye, swaying with the walk and the breath; by the left hand at rest ----
       const s = Math.min(1, (o.walker?.speed ?? 0) / 4.2), st = o.walker?.stride ?? 0;
@@ -153,7 +198,7 @@ export function createBook3D(scene, { renderer } = {}) {
       if (o.leftHand) hand.copy(o.leftHand);
       if (rest > 0.01) { U.set(0, 1, 0).applyQuaternion(camera.quaternion); want.lerp(V.copy(hand).addScaledVector(U, 0.05), rest * 0.85); }
       root.position.copy(want);
-      E.set(BOOK3D.tilt + Math.sin(t * 1.1) * 0.012, BOOK3D.turnTo + sway * 2, 0.06 + Math.sin(t * 0.8) * 0.01);
+      E.set(BOOK3D.tilt + Math.sin(t * 1.1) * 0.012, BOOK3D.turnTo + sway * 2, BOOK3D.roll + Math.sin(t * 0.8) * 0.01);
       root.quaternion.copy(camera.quaternion).multiply(Q.setFromEuler(E));
       // ---- the pages ----
       if (o.n !== nOf.n || o.of !== nOf.of) nOf = { n: o.n, of: o.of };
