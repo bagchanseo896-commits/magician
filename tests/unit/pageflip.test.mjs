@@ -7,14 +7,14 @@ const { createPageFlip, FLIP } = await import('../../src/pageflip.js');
 const L = (x, pinch, shape = 'open') => ({ shape, pinch, palm: { x, y: 0.5 } });
 const run = (pf, frames, busy = false) => { let f = 0, curls = []; for (const fr of frames) { f += pf.step(1 / 30, fr, busy); curls.push(pf.curl); } return { f, curls }; };
 const drag = (x0, dx, n = 12, shape = 'open') => [...Array(4).fill(L(x0, 0.1, shape)), ...Array.from({ length: n }, (_, i) => L(x0 + dx * (i + 1) / n, 0.1, shape))];
-const release = (x) => [L(x, 0.9)];
+const release = (x) => Array(4).fill(L(x, 0.9));
 
 test('dragged past a third and let go: it turns (left: on; right: back)', () => {
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.15), ...release(0.45)]).f, 1);
   assert.equal(run(createPageFlip(), [...drag(0.3, 0.15), ...release(0.45)]).f, -1);
 });
 test('short of that: it falls back; the page curls after the hand while held', () => {
-  const r = run(createPageFlip(), [...drag(0.6, -0.06), ...release(0.54)]);
+  const r = run(createPageFlip(), [...drag(0.6, -0.06, 30), ...Array(6).fill(L(0.54, 0.1)), ...release(0.54)]);
   assert.equal(r.f, 0);
   assert.ok(Math.min(...r.curls) < -0.15, 'it curled as it was dragged');
   assert.equal(r.curls.at(-1), 0, 'and lies flat again');
@@ -29,5 +29,15 @@ test('nothing while busy (the wheel, floating); a fist is no pinch; an OK sign i
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.2), ...release(0.4)], true).f, 0);
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.2, 12, 'fist'), ...release(0.4)]).f, 0);
   assert.equal(run(createPageFlip(), [...drag(0.6, -0.2, 12, 'three'), ...release(0.4)]).f, 1, 'pinched with other fingers up');
-  assert.equal(FLIP.turn, 0.35);
+  assert.equal(FLIP.turn, 0.3);
+});
+
+test('(from the owner: the pages turned badly) a pinch opening for a picture as the hand moves does not let go; a flick turns from less of the way', () => {
+  // dragged, the pinch read open for one picture half way (blur), then on: it still turns
+  const d = drag(0.6, -0.12, 12); d.splice(10, 1, L(0.56, 0.8));
+  assert.equal(run(createPageFlip(), [...d, ...release(0.47)]).f, 1, 'kept through a picture open');
+  // flicked: a fifth of the way, quickly, let go while moving
+  assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 3), ...release(0.53)]).f, 1, 'a quick flick');
+  // the same distance slowly, let go still: falls back
+  assert.equal(run(createPageFlip(), [...drag(0.6, -0.06, 30), ...Array(6).fill(L(0.54, 0.1)), ...release(0.54)]).f, 0, 'slow, short: falls back');
 });

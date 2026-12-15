@@ -47,7 +47,7 @@ test('the wheel\'s curve: smooth from nothing at the dead zone up to the full ra
 });
 
 test('a page: pinched, dragged and let go turns it (either way); two fingers or a fist dragged do not', () => {
-  const drag = (shape, x0, dx, extra = {}) => [...hold(6, () => hand(shape, x0, 0.5, extra)), ...hold(12, (i) => hand(shape, x0 + dx * (i + 1) / 12, 0.5, extra)), ...hold(2, () => hand(shape, x0 + dx, 0.5, { ...extra, pinch: 0.9 }))];
+  const drag = (shape, x0, dx, extra = {}) => [...hold(6, () => hand(shape, x0, 0.5, extra)), ...hold(12, (i) => hand(shape, x0 + dx * (i + 1) / 12, 0.5, extra)), ...hold(5, () => hand(shape, x0 + dx, 0.5, { ...extra, pinch: 0.9 }))];
   assert.equal(play(fresh(), drag('point', 0.5, -0.2, { pinch: 0.1 })).flips, 1, 'pinch dragged left: on');
   assert.equal(play(fresh(), drag('point', 0.3, 0.2, { pinch: 0.1 })).flips, -1, 'pinch dragged right: back');
   assert.equal(play(fresh(), drag('point', 0.5, -0.05, { pinch: 0.1 })).flips, 0, 'not far enough: falls back');

@@ -18,6 +18,7 @@
 //      flicker between two.
 // Pure: tested (tests/unit/handpose.test.mjs).
 import { oneEuro } from './filter.js';
+import { pinchOf } from './steer.js';
 
 export const HP = {
   bad: 0.25,       // a bone this far (over its length) from the learnt one is wrong
@@ -31,7 +32,7 @@ export const HP = {
   sizeJump: 0.35,  // ln: the size changing this much in one picture is a jump
   hold: 2,         // pictures a jump is held before it is taken
   blend: 0.1,      // s
-  curl: [1.0, 1.5],// rad, a finger's knuckle and two joints together: below the first it is straight, above the second curled
+  margin: 0.05,    // the shape's rules (hands.js shapeOf) with this margin each way
   angle: { minCutoff: 2.2, beta: 0.6, dCutoff: 1.2 },
   frame: { minCutoff: 2.6, beta: 1.2, dCutoff: 1.2 },
   size: { minCutoff: 1.2, beta: 0.4, dCutoff: 1.0 },
@@ -43,7 +44,8 @@ const BONES = [[0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [5, 6], [6, 7], [7, 8], [
 // what a finger can do (rad): its knuckle bent (+: to the palm), spread (either way, from where it rests), its joints
 const LIM = {
   finger: { flex: [-0.45, 1.65], spread: 0.42, j1: [-0.1, 1.95], j2: [-0.1, 1.55] },
-  thumb: { cone: 0.85, j1: [-0.3, 1.1], j2: [-0.35, 1.45] },   // (its first bone: within `cone` of where it rests)
+  thumb: { cone: 2.0, j1: [-0.3, 1.1], j2: [-0.35, 1.45] },   // (its first bone: within `cone` of where it rests: wide, the thumb
+                                                              //  goes across the palm to the index and the little finger)
 };
 
 const v3 = (x = 0, y = 0, z = 0) => ({ x, y, z });
@@ -101,7 +103,7 @@ export function createHandPose(T = HP) {
   const fF = { ux: oneEuro(T.frame), uy: oneEuro(T.frame), uz: oneEuro(T.frame), vx: oneEuro(T.frame), vy: oneEuro(T.frame), vz: oneEuro(T.frame) };
   const fS = oneEuro(T.size);
   let seen = 0, side = 0, last = null, lastA = null, lastF = null, lastL = 0, lastT = 0, held = 0, out = null, from = null, blendT = 1, gone = true, shape = 'other';
-  const fingerUp = [false, false, false, false, false];
+  const fingerUp = [false, false, false, false, false], badFor = [0, 0, 0, 0, 0];
   const resetFilters = () => { for (const f of fA) for (const k in f) f[k].reset(); for (const k in fF) fF[k].reset(); };
   const api = {
     get learnt() { return seen >= T.first; },
@@ -169,7 +171,8 @@ export function createHandPose(T = HP) {
         seen++;
       }
       // one finger wrong (its bones): its last angles kept
-      A.forEach((a, k) => { if (badFinger[k] && lastA && seen >= T.first) Object.assign(a, lastA[k], { d: { ...lastA[k].d } }); });
+      // (held for HP.hold pictures at most: a finger that stays so is so, and is taken)
+      A.forEach((a, k) => { badFor[k] = badFinger[k] ? badFor[k] + 1 : 0; if (badFinger[k] && badFor[k] <= T.hold && lastA && seen >= T.first) Object.assign(a, lastA[k], { d: { ...lastA[k].d } }); });
       // held to a hand's reach, then filtered
       const C = A.map((a, k) => {
         if (k === 0) {
@@ -215,10 +218,12 @@ export function createHandPose(T = HP) {
       }
       out = W;
       // 6. its shape, from the angles, with a margin
-      C.forEach((c, k) => { const sum = c.flex + c.j1 + c.j2; if (sum < T.curl[0]) fingerUp[k] = true; else if (sum > T.curl[1]) fingerUp[k] = false; });
+      // (as hands.js shapeOf has it, a finger up when its tip is further from the wrist than its middle joint by 12%;
+      //  here with a margin each way, so a shape between two does not flicker)
+      { const dw = (i) => Math.hypot(out[i].x - out[0].x, out[i].y - out[0].y); [[8, 6], [12, 10], [16, 14], [20, 18]].forEach(([tip, pip], j) => { const r = dw(tip) / (dw(pip) || 1e-6); if (r > 1.12 + T.margin) fingerUp[j + 1] = true; else if (r < 1.12 - T.margin) fingerUp[j + 1] = false; }); }
       // (the thumb out, as shapeOf has it: its tip away from the little finger's knuckle and the index's)
       { const dd = (a, b) => Math.hypot(out[a].x - out[b].x, out[a].y - out[b].y) / (Math.hypot(out[9].x - out[0].x, out[9].y - out[0].y) || 1e-6), a = dd(4, 17), b = dd(4, 5);
-        if (a > 1.0 && b > 0.5) fingerUp[0] = true; else if (a < 0.9 || b < 0.4) fingerUp[0] = false; }
+        if (a > 0.95 + T.margin && b > 0.45 + T.margin) fingerUp[0] = true; else if (a < 0.95 - T.margin || b < 0.45 - T.margin) fingerUp[0] = false; }
       const [thumb, index, middle, ring_, pinky] = fingerUp, n = index + middle + ring_ + pinky;
       shape = n === 4 && thumb ? 'open' : index && middle && !ring_ && !pinky ? 'three' : index && !middle && !ring_ && !pinky ? 'point' : n === 0 ? 'fist' : n >= 3 ? 'open' : 'other';
       return { pts: unpack(out, ix), shape, glitch: false };
@@ -232,7 +237,7 @@ const unpack = (W, ix) => W.map((p) => ({ x: p.x / ix, y: p.y, z: p.z / ix }));
  *  The shape the game reads is the cleaned one unless the hand is not yet learnt. Pinch (its own measure) is left. */
 export function createHandPoses(T = HP) {
   const H = { left: createHandPose(T), right: createHandPose(T) };
-  const stats = { glitches: 0, pictures: 0 };
+  const stats = { glitches: 0, pictures: 0 }, pinch = { left: null, right: null };
   return {
     stats, poses: H,
     step(hands, t, ix = 4 / 3) {
@@ -241,8 +246,10 @@ export function createHandPoses(T = HP) {
         const h = hands[k];
         if (!h?.pts || h.pts.length < 21) { H[k].lost(); continue; }
         const r = H[k].step(h.pts, t, ix, Boolean(h.kept)); stats.pictures++; if (r.glitch) stats.glitches++;
+        // (the pinch, thumb to index, from the tracking's own points as before (steer.js, its tuning), held through a glitch)
+        if (!r.glitch) pinch[k] = pinchOf(h.pts);
         const m = r.pts;
-        out[k] = { ...h, pts: m, palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, shape: H[k].learnt && !h.kept ? r.shape : h.shape, rawShape: h.shape, glitch: r.glitch };
+        out[k] = { ...h, pts: m, palm: { x: (m[0].x + m[9].x) / 2, y: (m[0].y + m[9].y) / 2 }, tip: { x: m[8].x, y: m[8].y }, shape: H[k].learnt && !h.kept ? r.shape : h.shape, rawShape: h.shape, glitch: r.glitch, pinch: h.pinch ?? pinch[k] };
       }
       return out;
     },
