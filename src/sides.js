@@ -11,9 +11,19 @@
 //     only if no body was ever seen) the hand is on, with MediaPipe's name as a weak vote (learnt the right way round
 //     from the pictures where the body says which hand is which, or both hands are seen well apart);
 //  4. two hands become one (touching): the one left is the hand it is nearest to where that hand was going.
+// (From the owner, again: one hand alone, or the two close, still mixed up. Three things the real camera does:
+//  0. one hand found twice: told to find two, and made to take a half-seen hand, MediaPipe finds the same hand again a
+//     little off it, a false second hand, which took the other hand's name (a lone left hand was the right as well, and
+//     now and then only the right). Two hands lying over each other, point for point (closer than SIDE.same of a palm),
+//     are one: the copy is dropped, the one kept that is nearer where the hand was going (or MediaPipe surer of);
+//  1b. the body's wrists not found (hands held up near the camera), its elbows still: each hand goes to the nearer
+//     elbow, as it would to the wrist;
+//  3b. a hand first seen with nothing else to go by: MediaPipe's name, once it is learnt the right way round and it is
+//     sure (SIDE.sureName), counts for more (SIDE.trust) than the side of the body: a left hand raised across the
+//     middle was the right.)
 // Pure but for its own memory: tested (tests/unit/sides.test.mjs).
 
-export const SIDE = { seen: 0.5, hold: 0.3, track: 0.5, near: 0.12, apart: 0.15, vote: 0.12, lone: 0.2, tip: 0.03 };
+export const SIDE = { seen: 0.5, hold: 0.3, track: 0.5, near: 0.12, apart: 0.15, vote: 0.12, lone: 0.2, tip: 0.03, same: 0.45, trust: 0.4, sureName: 0.8, learnt: 4 };
 
 const L = 'left', R = 'right';
 const other = (k) => (k === L ? R : L);
@@ -33,13 +43,24 @@ export function createSides(T = SIDE) {
   };
   // MediaPipe's name, as the player's side: its 'Left' is the player's right when the picture is not a mirror (learnt)
   const named = (h) => (!h.said ? 0 : ((h.said === 'Left') === (votes >= 0) ? 1 : -1) * Math.min(1, h.sure ?? 0));
+  // (the same hand found twice: how far apart, point for point, over the palm's length)
+  const palmLen = (h) => (h.pts?.length >= 10 ? Math.hypot(h.pts[9].x - h.pts[0].x, h.pts[9].y - h.pts[0].y) : 0.08) || 0.08;
+  const apartOf = (a, b) => { if (!(a.pts?.length >= 21 && b.pts?.length >= 21)) return d2(a.palm, b.palm) / 0.08; let s = 0; for (let i = 0; i < 21; i++) s += d2(a.pts[i], b.pts[i]); return s / 21 / Math.max(palmLen(a), palmLen(b)); };
   // how badly hand h fits side k, by the evidence of this picture alone
   const misfit = (h, k, W) => {
     if (W.left || W.right) {
       if (W[k]) return d2(wristOf(h), W[k]);
       return Math.max(0, T.lone * 2 - d2(wristOf(h), W[other(k)]));   // (only the other wrist seen: far from it fits)
     }
-    const cx = centre ?? 0.5, right = (h.palm.x - cx) * 2 + T.vote * named(h);
+    // (no wrists, the elbows: the hand goes to the nearer; with one elbow seen, a hand within a forearm of it (about
+    //  the shoulders' width, as seen) is its)
+    if (E.left || E.right) {
+      if (E.left && E.right) return d2(wristOf(h), E[k]);
+      const arm = (span ?? 0.25) * 1.2, d = d2(wristOf(h), E[k] ?? E[other(k)]);
+      return E[k] ? Math.max(0, d - arm) : Math.max(0, arm - d);
+    }
+    const nm = named(h), trusted = Math.abs(votes) >= T.learnt && Math.abs(nm) >= T.sureName;
+    const cx = centre ?? 0.5, right = (h.palm.x - cx) * 2 + (trusted ? T.trust : T.vote) * nm;
     return k === R ? -right : right;
   };
   const pick = (seen, cost) => {
@@ -48,11 +69,20 @@ export function createSides(T = SIDE) {
     return cost(a, L) + cost(b, R) <= cost(a, R) + cost(b, L) ? [L, R] : [R, L];
   };
 
+  let E = { left: null, right: null }, span = null;
+  api.dups = 0;
   api.step = (seen, pose, now) => {
     seen = seen.slice(0, 2);
+    // (one hand found twice: the copy dropped)
+    if (seen.length === 2 && apartOf(seen[0], seen[1]) < T.same) {
+      const g = [guess(L, now), guess(R, now)].filter(Boolean);
+      const near = (h) => (g.length ? Math.min(...g.map((q) => d2(h.palm, q))) : 0) - 0.01 * (h.sure ?? 0);
+      seen = [near(seen[0]) <= near(seen[1]) ? seen[0] : seen[1]]; api.dups++;
+    }
     const W = { left: vis(pose?.[15], T), right: vis(pose?.[16], T) };
+    E = { left: vis(pose?.[13], T), right: vis(pose?.[14], T) };
     const sl = vis(pose?.[11], T), sr = vis(pose?.[12], T), nose = vis(pose?.[0], T);
-    if (sl && sr) centre = (sl.x + sr.x) / 2; else if (nose) centre = nose.x;
+    if (sl && sr) { centre = (sl.x + sr.x) / 2; span = d2(sl, sr); } else if (nose) centre = nose.x;
     const out = { left: null, right: null };
     if (!seen.length) { pend = null; return out; }
 
@@ -71,8 +101,13 @@ export function createSides(T = SIDE) {
     }
     let names = ev;
     // (with no body wrist, the side of the body alone does not overturn a hand known: MediaPipe's name must say so too)
-    const weak = !W.left && !W.right && seen.some((h, i) => Math.sign(named(h)) !== (ev[i] === R ? 1 : -1) || Math.abs(named(h)) < 0.6);
-    if (co && weak) { names = co; pend = null; }
+    // (and with no part of the body seen in this picture at all, a hand known is never renamed; with only one elbow (a
+    //  guess, by a forearm's length), only a hand never yet named by the body is: a hand first named by the side alone
+    //  (the body not found in that picture) is put right as soon as the body is seen)
+    const body = Boolean(W.left || W.right || E.left || E.right), strong = Boolean(W.left || W.right || (E.left && E.right));
+    const proven = co && co.every((k) => S[k]?.proven);
+    const weak = !strong && (!pose || (body && proven) || (!body && seen.some((h, i) => Math.sign(named(h)) !== (ev[i] === R ? 1 : -1) || Math.abs(named(h)) < 0.6)));
+    if (co && weak) names = co;   // (a body picture's disagreement waiting (pend) is not forgotten for a picture without the body)
     else if (co && co.join() !== ev.join()) {
       const sig = ev.join();
       if (pend !== sig) { pend = sig; pendAt = now; }
@@ -95,9 +130,14 @@ export function createSides(T = SIDE) {
         const dt = now - s.at;
         s.vx += ((h.palm.x - s.x) / dt - s.vx) * 0.5; s.vy += ((h.palm.y - s.y) / dt - s.vy) * 0.5;
         s.x = h.palm.x; s.y = h.palm.y; s.at = now;
-      } else S[k] = { x: h.palm.x, y: h.palm.y, vx: 0, vy: 0, at: now };
+        if (body && names[i] === ev[i]) s.proven = true;
+      } else S[k] = { x: h.palm.x, y: h.palm.y, vx: 0, vy: 0, at: now, proven: body && names[i] === ev[i] };
       out[k] = h;
     });
+    // (a hand renamed: the name it had is forgotten where it was, so the old name does not linger there for the next
+    //  picture's MediaPipe name to tip it back)
+    const renamed = Boolean(co && names.join() !== co.join());
+    if (renamed) for (const k of [L, R]) if (!out[k] && S[k] && seen.some((h) => d2(h.palm, S[k]) < T.near * 0.5)) S[k] = null;
     return out;
   };
   api.reset = () => { S.left = S.right = null; votes = 0; centre = null; pend = null; api.votes = 0; };
